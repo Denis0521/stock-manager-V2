@@ -6,18 +6,42 @@ const escapeHTML = str => String(str).replace(/[&<>'"]/g, c => ESC_MAP[c]);
 /* 資料清理：讀取本機資料或還原備份時強制欄位型別，避免畸形資料被拼進 HTML / onclick */
 const cleanId = v => String(v ?? '').replace(/[^\w-]/g, '');
 const toNum = v => Number.isFinite(+v) ? +v : 0;
+const numOrNull = v => (v === null || v === undefined || v === '' || !Number.isFinite(+v)) ? null : +v;
+const cleanDate = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v ?? '')); return m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31 ? String(v) : null; };
+/* 白名單欄位：不保留未驗證欄位，避免備份檔夾帶字串被拼進 HTML 屬性造成 XSS */
 function sanitizeStocks(a) {
   if (!Array.isArray(a)) return [];
-  return a.filter(s => s && typeof s === 'object').map((s, i) => ({ ...s,
+  return a.filter(s => s && typeof s === 'object').slice(0, 500).map((s, i) => ({
     id: cleanId(s.id) || 's_' + Date.now() + '_' + i,
-    symbol: String(s.symbol ?? ''), name: String(s.name ?? ''),
-    displayQty: toNum(s.displayQty), displayUnit: String(s.displayUnit ?? '張') }));
+    symbol: String(s.symbol ?? '').replace(/[^A-Za-z0-9.^_-]/g, '').slice(0, 16),
+    name: String(s.name ?? '').slice(0, 40),
+    displayQty: toNum(s.displayQty),
+    displayUnit: s.displayUnit === '股' ? '股' : '張',
+    shares: toNum(s.shares),
+    buyPrice: numOrNull(s.buyPrice), boughtDate: cleanDate(s.boughtDate),
+    soldDate: cleanDate(s.soldDate), soldShares: numOrNull(s.soldShares), soldPrice: numOrNull(s.soldPrice),
+    price: numOrNull(s.price), change: numOrNull(s.change), changePercent: numOrNull(s.changePercent),
+    limitUp: numOrNull(s.limitUp), limitDown: numOrNull(s.limitDown)
+  })).filter(s => s.symbol);
 }
 function sanitizeRecords(a) {
   if (!Array.isArray(a)) return [];
-  return a.filter(r => r && typeof r === 'object').map(r => ({ ...r,
-    date: String(r.date ?? ''), time: String(r.time ?? ''),
+  return a.filter(r => r && typeof r === 'object').slice(0, 2000).map(r => ({
+    date: cleanDate(r.date) || '', time: /^\d{2}:\d{2}(:\d{2})?$/.test(String(r.time ?? '')) ? String(r.time) : '',
     totalPnl: toNum(r.totalPnl), totalAsset: toNum(r.totalAsset), timestamp: toNum(r.timestamp) }));
+}
+function sanitizeTabNames(a) {
+  const def = ['分頁 1', '分頁 2', '分頁 3', '分頁 4', '分頁 5'];
+  if (!Array.isArray(a)) return def;
+  return def.map((d, i) => (typeof a[i] === 'string' && a[i].trim()) ? a[i].trim().slice(0, 20) : d);
+}
+function sanitizeIndices(a) {
+  if (!Array.isArray(a)) return DEFAULT_INDICES.slice();
+  const out = a.filter(x => x && typeof x === 'object').slice(0, 50).map(x => ({
+    symbol: String(x.symbol ?? '').replace(/[^A-Za-z0-9.^_=-]/g, '').slice(0, 20),
+    name: String(x.name ?? '').slice(0, 40)
+  })).filter(x => x.symbol);
+  return out.length ? out : DEFAULT_INDICES.slice();
 }
 
 // 🕒 嚴格獲取台灣時區時間 (UTC+8)
@@ -83,7 +107,7 @@ const getKeyRotator = () => {
 
 /* ========================================================= 🛠 初始化與生命週期 ========================================================= */
 function loadState(){
-  availableIndices = LS.get(LS.KEYS.FOREIGN_IDX, DEFAULT_INDICES);
+  availableIndices = sanitizeIndices(LS.get(LS.KEYS.FOREIGN_IDX, DEFAULT_INDICES));
   fugleKey = LS.getStr(LS.KEYS.FK);
   secondFugleKey = LS.getStr(LS.KEYS.SFK);
   currentTab = parseInt(LS.getStr(LS.KEYS.CUR_TAB, '0'));
@@ -93,8 +117,7 @@ function loadState(){
   idxMarquee = LS.getStr(LS.KEYS.IDX_MARQUEE, 'true') === 'true';
 
   const defaultTabNames = ['分頁 1', '分頁 2', '分頁 3', '分頁 4', '分頁 5'];
-  const storedNames = LS.get(LS.KEYS.TAB_NAMES, defaultTabNames);
-  tabNames = Array.from({length: 5}, (_, i) => storedNames[i] || defaultTabNames[i]);
+  tabNames = sanitizeTabNames(LS.get(LS.KEYS.TAB_NAMES, defaultTabNames));
 
   if(currentTab >= (tabCount === 0 ? 1 : tabCount)) currentTab = 0;
 
@@ -309,7 +332,7 @@ function getStockHtmlInner(s) {
     <div class="sym-container"><div class="sym">${escapeHTML(s.symbol)}</div>${nameHtml}</div>
     <div class="qty-cell">
       <div class="qty-main">${escapeHTML(s.displayQty)} ${escapeHTML(s.displayUnit)}</div>
-      <div class="qty-sub" title="${s.buyPrice ? '均價 '+s.buyPrice : '未設均價'}">${s.buyPrice ? '均價 '+s.buyPrice : '未設均價'}</div>
+      <div class="qty-sub" title="${s.buyPrice ? '均價 '+escapeHTML(s.buyPrice) : '未設均價'}">${s.buyPrice ? '均價 '+escapeHTML(s.buyPrice) : '未設均價'}</div>
     </div>
     <div style="width:100%; display:flex; flex-direction:column; align-items:flex-end; justify-content:center;">${priceHtml}</div>
     <div style="width:100%; display:flex; flex-direction:column; align-items:flex-end; justify-content:center;">${changeHtml}</div>
@@ -997,7 +1020,7 @@ function toggleKeyVisibility(inId, btnId) {
 }
 
 function openForeignIdxModal() { renderForeignIdxConfigList(); $('foreignIdxOverlay').classList.add('show'); }
-function closeForeignIdxModal() { closeModalById('foreignIdxOverlay'); availableIndices = LS.get(LS.KEYS.FOREIGN_IDX, DEFAULT_INDICES); forceRefresh(); }
+function closeForeignIdxModal() { closeModalById('foreignIdxOverlay'); availableIndices = sanitizeIndices(LS.get(LS.KEYS.FOREIGN_IDX, DEFAULT_INDICES)); forceRefresh(); }
 
 function renderForeignIdxConfigList() {
   const c = $('foreignIdxListContainer');
@@ -1025,13 +1048,17 @@ function deleteForeignIdx(i) {
 }
 
 function exportData() {
-  const d = { 
-    tabStocks: Array.from({length: 5}, (_, i) => LS.get(LS.KEYS.STOCK(i), [])),
-    tabRecords: Array.from({length: 5}, (_, i) => LS.get(LS.KEYS.RECORD(i), [])),
-    tabNames: LS.get(LS.KEYS.TAB_NAMES, ['分頁 1', '分頁 2', '分頁 3', '分頁 4', '分頁 5']),
-    fugleKey, secondFugleKey, theme: LS.getStr(LS.KEYS.THEME, 'light'), 
-    tabCount, customForeignIndices: availableIndices, enableFlash, idxMarquee 
+  /* API Key 預設不寫入備份，避免備份檔外流時 key 跟著外流；換機需要時才明確同意包含 */
+  const includeKeys = (fugleKey || secondFugleKey) &&
+    confirm('備份檔要包含 Fugle API Key 嗎？\n\n按「確定」：包含（換手機還原可直接使用，但備份檔外流等於 key 外流）\n按「取消」：不包含（建議，較安全）');
+  const d = {
+    tabStocks: Array.from({length: 5}, (_, i) => sanitizeStocks(LS.get(LS.KEYS.STOCK(i), []))),
+    tabRecords: Array.from({length: 5}, (_, i) => sanitizeRecords(LS.get(LS.KEYS.RECORD(i), []))),
+    tabNames: sanitizeTabNames(LS.get(LS.KEYS.TAB_NAMES, [])),
+    theme: LS.getStr(LS.KEYS.THEME, 'light'),
+    tabCount, customForeignIndices: sanitizeIndices(availableIndices), enableFlash, idxMarquee
   };
+  if (includeKeys) { d.fugleKey = fugleKey; d.secondFugleKey = secondFugleKey; }
   
   const a = document.createElement('a'); 
   a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], {type:"application/json"}));
@@ -1046,17 +1073,19 @@ function importData(e) {
   r.onload = ev => {
     try {
       const d = JSON.parse(ev.target.result);
+      if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('bad backup');
       if(!confirm('⚠️ 將覆蓋所有資料，確定還原？')) return;
-      if (d.tabStocks) d.tabStocks.slice(0, 5).forEach((v, i) => LS.set(LS.KEYS.STOCK(i), sanitizeStocks(typeof v === 'string' ? JSON.parse(v) : v)));
-      if (d.tabRecords) d.tabRecords.slice(0, 5).forEach((v, i) => LS.set(LS.KEYS.RECORD(i), sanitizeRecords(typeof v === 'string' ? JSON.parse(v) : v)));
-      if (d.tabNames) LS.set(LS.KEYS.TAB_NAMES, typeof d.tabNames === 'string' ? JSON.parse(d.tabNames) : d.tabNames);
-      if (d.fugleKey !== undefined) LS.set(LS.KEYS.FK, d.fugleKey);
-      if (d.secondFugleKey !== undefined) LS.set(LS.KEYS.SFK, d.secondFugleKey);
-      if (d.theme) LS.set(LS.KEYS.THEME, d.theme);
-      if (d.tabCount !== undefined) LS.set(LS.KEYS.TAB_COUNT, d.tabCount);
-      if (d.customForeignIndices) LS.set(LS.KEYS.FOREIGN_IDX, typeof d.customForeignIndices === 'string' ? JSON.parse(d.customForeignIndices) : d.customForeignIndices);
-      if (d.enableFlash !== undefined) LS.set(LS.KEYS.FLASH, d.enableFlash);
-      if (d.idxMarquee !== undefined) LS.set(LS.KEYS.IDX_MARQUEE, d.idxMarquee);
+      const maybeJson = v => typeof v === 'string' ? JSON.parse(v) : v;
+      if (Array.isArray(d.tabStocks)) d.tabStocks.slice(0, 5).forEach((v, i) => LS.set(LS.KEYS.STOCK(i), sanitizeStocks(maybeJson(v))));
+      if (Array.isArray(d.tabRecords)) d.tabRecords.slice(0, 5).forEach((v, i) => LS.set(LS.KEYS.RECORD(i), sanitizeRecords(maybeJson(v))));
+      if (d.tabNames !== undefined) LS.set(LS.KEYS.TAB_NAMES, sanitizeTabNames(maybeJson(d.tabNames)));
+      if (typeof d.fugleKey === 'string') LS.set(LS.KEYS.FK, d.fugleKey.trim().slice(0, 200));
+      if (typeof d.secondFugleKey === 'string') LS.set(LS.KEYS.SFK, d.secondFugleKey.trim().slice(0, 200));
+      if (typeof d.theme === 'string') LS.set(LS.KEYS.THEME, d.theme.replace(/[^a-z-]/gi, '').slice(0, 20) || 'light');
+      if (d.tabCount !== undefined) LS.set(LS.KEYS.TAB_COUNT, String(Math.min(5, Math.max(0, parseInt(d.tabCount) || 0))));
+      if (d.customForeignIndices !== undefined) LS.set(LS.KEYS.FOREIGN_IDX, sanitizeIndices(maybeJson(d.customForeignIndices)));
+      if (d.enableFlash !== undefined) LS.set(LS.KEYS.FLASH, d.enableFlash ? 'true' : 'false');
+      if (d.idxMarquee !== undefined) LS.set(LS.KEYS.IDX_MARQUEE, d.idxMarquee ? 'true' : 'false');
       alert('🎉 還原成功！'); location.reload();
     } catch(err) { alert('❌ 檔案格式錯誤。'); console.error(err); }
     $('importFile').value = '';
