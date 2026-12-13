@@ -1255,9 +1255,12 @@ const CHART_TFS = [['5', '5分'], ['D', '日'], ['W', '週'], ['M', '月']];
 const CHART_UP = '#E5484D', CHART_DN = '#1FA971';
 const CHART_INDS = ['vol', 'kd', 'macd', 'rsi'], IND_LABEL = { vol: '副圖：量', kd: '副圖：KD', macd: '副圖：MACD', rsi: '副圖：RSI' };
 let chartInd = LS.getStr('tw_chart_ind', 'vol'); if (!CHART_INDS.includes(chartInd)) chartInd = 'vol';
+let chartBB = LS.getStr('tw_chart_bb', 'false') === 'true';
+function toggleBB() { chartBB = !chartBB; LS.set('tw_chart_bb', chartBB); $('chartBBBtn').textContent = chartBB ? '布林：開' : '布林：關'; drawChart(); }
 function cycleChartInd() {
   chartInd = CHART_INDS[(CHART_INDS.indexOf(chartInd) + 1) % CHART_INDS.length]; LS.set('tw_chart_ind', chartInd);
-  $('chartIndBtn').textContent = IND_LABEL[chartInd];
+  $('chartIndBtn').textContent = IND_LABEL[chartInd]; $('chartBBBtn').textContent = chartBB ? '布林：開' : '布林：關';
+  $('chartBBBtn').style.display = c.tf === 'T' ? 'none' : '';
   $('chartModalOverlay').querySelector('.chart-modal').classList.toggle('ind', chartInd !== 'vol');
   drawChart(); chartInfoUpdate();
 }
@@ -1442,7 +1445,16 @@ function calcInd(rows) {
   const osc = dif.map((v, i) => v != null && dea[i] != null ? v - dea[i] : null);
   return { k, d, dif, dea, osc, r6: rsiArr(cl, 6), r14: rsiArr(cl, 14) };
 }
-function chartRecalc(c) { c.ma = [5, 20, 60].map(n => calcMA(c.data, n)); calcYear(c); c.ind = calcInd(c.data); }
+function calcBB(rows, n = 20, k = 2) {
+  const mid = calcMA(rows, n), up = [], lo = [];
+  rows.forEach((r, i) => {
+    if (mid[i] == null) { up.push(null); lo.push(null); return; }
+    let v = 0; for (let j = i - n + 1; j <= i; j++) v += (rows[j].c - mid[i]) ** 2;
+    const sd = Math.sqrt(v / n); up.push(mid[i] + k * sd); lo.push(mid[i] - k * sd);
+  });
+  return { up, mid, lo };
+}
+function chartRecalc(c) { c.ma = [5, 20, 60].map(n => calcMA(c.data, n)); c.bb = calcBB(c.data); calcYear(c); c.ind = calcInd(c.data); }
 function calcYear(c) {
   if (c.tf !== 'D' || !c.data.length) return;
   const rows = c.data.slice(-245);
@@ -1823,7 +1835,7 @@ function openAltChart(s) {
   $('chartTitle').innerHTML = `${escapeHTML(s.symbol)}<small>${escapeHTML(s.name)}</small>`;
   $('chartModalOverlay').classList.add('show');
   if (!(history.state && history.state.chart)) history.pushState({ chart: 1 }, '');
-  startChart({ sym: s.symbol, stock: null, engine: 'fugle', src: s.src, isIndex: true, tf: 'T', data: [], ma: [[], [], []], vis: 60, live: null, off: 0, sel: null, timer: 0, quote: null, futData: null, year: null, ptab: 'quote', vol: null, trades: null, div: null, hold: null, ind: null });
+  startChart({ sym: s.symbol, stock: null, engine: 'fugle', src: s.src, isIndex: true, tf: 'T', data: [], ma: [[], [], []], vis: 60, live: null, off: 0, sel: null, timer: 0, quote: null, futData: null, year: null, ptab: 'quote', vol: null, trades: null, div: null, hold: null, ind: null, chips: null, fund: null, etfNav: undefined, divMarks: null, bb: null });
 }
 function scheduleChartRefresh(c, seq) {
   clearTimeout(c.timer);
@@ -1870,6 +1882,7 @@ function drawChart() {
   let hi = -Infinity, lo = Infinity, vmax = 0;
   slice.forEach(d => { hi = Math.max(hi, d.h); lo = Math.min(lo, d.l); vmax = Math.max(vmax, d.v); });
   c.ma.forEach(arr => { for (let i = start; i < end; i++) { const v = arr[i]; if (v != null) { hi = Math.max(hi, v); lo = Math.min(lo, v); } } });
+  if (chartBB && c.bb) [c.bb.up, c.bb.lo].forEach(arr => { for (let i = start; i < end; i++) { const v = arr[i]; if (v != null) { hi = Math.max(hi, v); lo = Math.min(lo, v); } } });
   const pd = (hi - lo) * 0.06 || hi * 0.01; hi += pd; lo -= pd;
   const yP = v => padT + (hi - v) / (hi - lo) * priceH, yV = v => padT + priceH + gap + volH - (vmax ? v / vmax * volH : 0);
   g.font = '11px sans-serif'; g.textBaseline = 'middle'; g.lineWidth = 1;
@@ -1896,6 +1909,37 @@ function drawChart() {
     g.stroke();
   });
   g.lineWidth = 1;
+  if (chartBB && c.bb) { // 布林通道(20,2)
+    [['up', '#94A3B8'], ['mid', '#64748B'], ['lo', '#94A3B8']].forEach(([key, col]) => {
+      g.strokeStyle = col; g.lineWidth = key === 'mid' ? 1 : 1.1; g.setLineDash(key === 'mid' ? [5, 4] : []);
+      g.beginPath(); let st3 = false;
+      for (let i = start; i < end; i++) { const v = c.bb[key][i]; if (v == null) continue; const x = xAt(i - start), y = yP(v); if (!st3) { g.moveTo(x, y); st3 = true; } else g.lineTo(x, y); }
+      g.stroke(); g.setLineDash([]);
+    });
+    g.lineWidth = 1;
+  }
+  if (c.tf === 'D' || c.tf === 'W' || c.tf === 'M') { // 交叉標記：MA5/20 黃金/死亡、KD 黃金/死亡
+    const tri = (x, y, up, col) => { g.fillStyle = col; g.beginPath();
+      if (up) { g.moveTo(x, y - 5); g.lineTo(x - 4.5, y + 3); g.lineTo(x + 4.5, y + 3); }
+      else { g.moveTo(x, y + 5); g.lineTo(x - 4.5, y - 3); g.lineTo(x + 4.5, y - 3); }
+      g.closePath(); g.fill(); };
+    for (let i = Math.max(1, start); i < end; i++) {
+      const x = xAt(i - start), d = data[i];
+      const [a0, b0, a1, b1] = [c.ma[0][i - 1], c.ma[1][i - 1], c.ma[0][i], c.ma[1][i]];
+      if (a0 != null && b0 != null && a1 != null && b1 != null) {
+        if (a0 <= b0 && a1 > b1) tri(x, yP(d.l) + 10, true, CHART_UP);
+        else if (a0 >= b0 && a1 < b1) tri(x, yP(d.h) - 10, false, CHART_DN);
+      }
+      if (ind.k[i - 1] != null && ind.d[i - 1] != null && ind.k[i] != null && ind.d[i] != null) {
+        if (ind.k[i - 1] <= ind.d[i - 1] && ind.k[i] > ind.d[i]) tri(x, yP(d.l) + 20, true, '#F59E0B');
+        else if (ind.k[i - 1] >= ind.d[i - 1] && ind.k[i] < ind.d[i]) tri(x, yP(d.h) - 20, false, '#3B82F6');
+      }
+      if (c.divMarks && c.divMarks.has(d.t)) { // 除息日標記
+        g.fillStyle = '#A855F7'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
+        g.fillText('息', x, yP(d.h) - 4); g.font = '11px sans-serif';
+      }
+    }
+  }
   if (hasInd) { // 技術指標副圖
     const top = padT + priceH + gap + volH + gap, ih = indH - 4;
     let lo2 = 0, hi2 = 100, lines = [], refs = [], hist = null, name = '';
@@ -1998,6 +2042,17 @@ function panelQuoteHTML(c) {
       html += `<div class="cp-title">五檔報價（買 ／ 賣，單位：張）</div><div class="cp-book">${book}</div>`;
     }
   }
+  if (c.etfNav) {
+    const n = c.etfNav, prem = numOk(n.premium) ? n.premium : null;
+    html += `<div class="cp-title">ETF 淨值與折溢價</div><div class="cp-grid">` +
+      cpRow('預估淨值', numOk(n.estNav) ? fmtP(n.estNav) : '—') +
+      cpRow('折溢價', prem != null ? (prem > 0 ? '溢價 +' : prem < 0 ? '折價 ' : '') + prem.toFixed(2) + '%' : '—',
+        prem > 0.3 ? `style="color:${CHART_UP}"` : prem < -0.3 ? `style="color:${CHART_DN}"` : '') +
+      cpRow('前日淨值', numOk(n.prevNav) ? fmtP(n.prevNav) : '—') +
+      cpRow('資料時間', escapeHTML(String(n.date || '').slice(4, 6) + '/' + String(n.date || '').slice(6, 8) + ' ' + String(n.time || '').slice(0, 5))) + `</div>` +
+      `<div class="cp-small">溢價買進等於買貴，折價買進相對便宜；預估淨值盤中由投信更新。</div>`;
+  }
+  if (c.tf === 'D' && c.data && c.data.length > 20) html += statsHTML(c);
   if (c.year) {
     const last = c.data.length ? c.data[c.data.length - 1].c : null;
     html += `<div class="cp-title">近一年區間</div><div class="cp-grid">` +
@@ -2079,7 +2134,8 @@ async function loadDivTab(c) {
   const noworker = y.status === 'fulfilled' && !Array.isArray(y.value.dividends);
   const hasAny = (list && list.length) || (info && info.length);
   c.div = { state: hasAny ? 'ok' : noworker ? 'noworker' : (y.status === 'rejected' && y.reason.message !== 'http404') ? 'err' : 'empty', list: list || [], info };
-  if (chartCur === c) renderChartPanel();
+  c.divMarks = new Set((c.div.list || []).map(x => x.date));
+  if (chartCur === c) { renderChartPanel(); drawChart(); }
 }
 async function loadHoldTab(c) {
   if (c.hold) return;
@@ -2092,6 +2148,14 @@ async function loadHoldTab(c) {
 }
 const workerNote = st => ({ noworker: '需要先更新 Cloudflare Worker 才能取得這項資料。', empty: '查無資料（可能尚未配息，或來源網站沒有這檔）。' }[st] || failNote(st));
 const fmtD = v => (+Number(v).toFixed(4)).toString(); // 配息金額保留到小數 4 位（例如 0.866）
+function fillDays(c, exDate) {
+  if (!c.data || c.tf !== 'D' || !c.data.length) return '';
+  const i = c.data.findIndex(r => r.t >= exDate);
+  if (i <= 0) return '';
+  const prevClose = c.data[i - 1].c;
+  for (let j = i; j < c.data.length; j++) if (c.data[j].c >= prevClose) return j === i ? '　當日填息' : `　${j - i + 1} 天填息`;
+  return '　尚未填息';
+}
 function panelDivHTML(c) {
   const v = c.div; if (!v || v.state !== 'ok') return `<div class="cp-note">${workerNote(v ? v.state : 'loading')}</div>`;
   const today = twToday(), dayN = d => Math.round((Date.parse(d + 'T00:00:00+08:00') - Date.parse(today + 'T00:00:00+08:00')) / 864e5);
@@ -2119,7 +2183,7 @@ function panelDivHTML(c) {
       cpRow('現價殖利率', price && sum ? (sum / price * 100).toFixed(2) + '%' : '—') + cpRow('最近除息', escapeHTML(past[0].date)) + `</div>`;
     if (shares > 0 && sum > 0) html += `<div class="cp-small">以目前持有 ${shares.toLocaleString()} 股估算，近一年配息約 ${Math.round(shares * sum).toLocaleString()} 元（過去配息不代表未來）。</div>`;
     html += `<div class="cp-title">歷史配息（每單位）</div><div class="cp-list">` +
-      past.slice(0, 16).map(x => `<div><span>${escapeHTML(x.date)}${x.pay ? `　發放 ${escapeHTML(x.pay.slice(5))}` : ''}</span><b>${fmtD(x.amount)} 元</b></div>`).join('') + `</div>`;
+      past.slice(0, 16).map(x => `<div><span>${escapeHTML(x.date)}${x.pay ? `　發放 ${escapeHTML(x.pay.slice(5))}` : ''}${fillDays(c, x.date)}</span><b>${fmtD(x.amount)} 元</b></div>`).join('') + `</div>`;
   }
   return html || '<div class="cp-note">查無資料。</div>';
 }
@@ -2132,15 +2196,117 @@ function panelHoldHTML(c) {
     `<div class="cp-grid" style="margin-bottom:6px">${cpRow('前十大合計', sum.toFixed(2) + '%')}${cpRow('揭露檔數', v.list.length + (v.list.length >= 30 ? '+' : '') + ' 檔')}</div>${rows}` +
     `<div class="cp-small">資料來源：${escapeHTML(v.src || '')}，僅供參考；持股可能和最新揭露有時間差。</div>`;
 }
+function statsHTML(c) {
+  const rows = c.data, last = rows[rows.length - 1], cl = last.c;
+  const ret = n => rows.length > n ? (cl / rows[rows.length - 1 - n].c - 1) * 100 : null;
+  const pct = v => v == null ? '—' : (v > 0 ? '+' : '') + v.toFixed(2) + '%';
+  const pc = v => v == null ? '' : v > 0 ? `style="color:${CHART_UP}"` : v < 0 ? `style="color:${CHART_DN}"` : '';
+  const ma20 = c.ma[1][rows.length - 1], ma60 = c.ma[2][rows.length - 1];
+  const bias = ma => ma ? (cl / ma - 1) * 100 : null;
+  const vol5 = rows.slice(-6, -1).reduce((a, r) => a + r.v, 0) / Math.min(5, rows.length - 1);
+  const volRatio = vol5 > 0 ? last.v / vol5 : null;
+  let streak = 0;
+  for (let i = rows.length - 1; i > 0; i--) {
+    const ch = rows[i].c - rows[i - 1].c; if (!ch) break;
+    if (streak === 0) streak = ch > 0 ? 1 : -1;
+    else if ((streak > 0) === (ch > 0)) streak += streak > 0 ? 1 : -1; else break;
+  }
+  const hiLo = n => { const r = rows.slice(-n); return [Math.max(...r.map(x => x.h)), Math.min(...r.map(x => x.l))]; };
+  const [h20, l20] = hiLo(20), [h60, l60] = hiLo(60);
+  const ytdBase = rows.find(r => r.t.slice(0, 4) === last.t.slice(0, 4));
+  const ytd = ytdBase && ytdBase !== last ? (cl / ytdBase.c - 1) * 100 : null;
+  return `<div class="cp-title">技術統計</div><div class="cp-grid">` +
+    cpRow('近5日', pct(ret(5)), pc(ret(5))) + cpRow('近20日', pct(ret(20)), pc(ret(20))) +
+    cpRow('近60日', pct(ret(60)), pc(ret(60))) + cpRow('今年以來', pct(ytd), pc(ytd)) +
+    cpRow('乖離 MA20', pct(bias(ma20)), pc(bias(ma20))) + cpRow('乖離 MA60', pct(bias(ma60)), pc(bias(ma60))) +
+    cpRow('量比(對5日均量)', volRatio != null ? volRatio.toFixed(2) + ' 倍' : '—', volRatio >= 1.5 ? `style="color:${CHART_UP}"` : '') +
+    cpRow('連漲/連跌', streak > 0 ? `連漲 ${streak} 天` : streak < 0 ? `連跌 ${-streak} 天` : '—', pc(streak)) +
+    cpRow('20日高/低', fmtP(h20) + ' / ' + fmtP(l20)) + cpRow('60日高/低', fmtP(h60) + ' / ' + fmtP(l60)) +
+    `</div><div class="cp-small">圖上紅三角＝MA 黃金交叉、綠三角＝死亡交叉，橘/藍小三角＝KD 交叉，「息」＝除息日。</div>`;
+}
+async function loadChipsTab(c) {
+  if (c.chips) return;
+  c.chips = { state: 'loading' }; renderChartPanel();
+  try {
+    const j = await workerGet(`/chips?symbol=${encodeURIComponent(c.sym)}&days=10`);
+    c.chips = Array.isArray(j.rows) ? { state: 'ok', rows: j.rows, margin: j.margin, market: j.market } : { state: 'noworker' };
+  } catch (e) { c.chips = { state: e.message === 'http404' ? 'empty' : 'err' }; }
+  if (chartCur === c) renderChartPanel();
+}
+function panelChipsHTML(c) {
+  const v = c.chips; if (!v || v.state !== 'ok') return `<div class="cp-note">${workerNote(v ? v.state : 'loading')}</div>`;
+  const lot = n => n == null ? '—' : (n > 0 ? '+' : '') + Math.round(n / 1000).toLocaleString();
+  const col = n => n > 0 ? `style="color:${CHART_UP}"` : n < 0 ? `style="color:${CHART_DN}"` : '';
+  const sum = k => v.rows.reduce((a, r) => a + (r[k] || 0), 0);
+  let html = `<div class="cp-title">三大法人買賣超（張）${v.market === 'TPEx' ? '（上櫃僅最新一日）' : ''}</div>` +
+    `<div class="cp-grid" style="margin-bottom:6px">` +
+    cpRow(`外資 ${v.rows.length}日合計`, lot(sum('foreign')), col(sum('foreign'))) +
+    cpRow(`投信 ${v.rows.length}日合計`, lot(sum('trust')), col(sum('trust'))) +
+    cpRow(`自營商 ${v.rows.length}日合計`, lot(sum('dealer')), col(sum('dealer'))) +
+    cpRow(`三大法人合計`, lot(sum('total')), col(sum('total'))) + `</div>` +
+    `<div class="cp-list">` + v.rows.map(r =>
+      `<div><span>${r.date.slice(4, 6)}/${r.date.slice(6, 8)}</span><span>外 <b ${col(r.foreign)}>${lot(r.foreign)}</b></span><span>投 <b ${col(r.trust)}>${lot(r.trust)}</b></span><span>自 <b ${col(r.dealer)}>${lot(r.dealer)}</b></span><b ${col(r.total)}>${lot(r.total)}</b></div>`).join('') + `</div>`;
+  if (v.margin) {
+    const m = v.margin, dM = m.marginBal - m.marginPrev, dS = m.shortBal - m.shortPrev;
+    html += `<div class="cp-title">融資融券（張，最新一日）</div><div class="cp-grid">` +
+      cpRow('融資餘額', m.marginBal.toLocaleString()) + cpRow('融資增減', (dM > 0 ? '+' : '') + dM.toLocaleString(), col(dM)) +
+      cpRow('融券餘額', m.shortBal.toLocaleString()) + cpRow('融券增減', (dS > 0 ? '+' : '') + dS.toLocaleString(), col(dS)) +
+      cpRow('券資比', m.marginBal > 0 ? (m.shortBal / m.marginBal * 100).toFixed(2) + '%' : '—') + `</div>`;
+  }
+  return html + `<div class="cp-small">資料來源：證交所／櫃買中心公開資料，盤後更新。</div>`;
+}
+async function loadFundTab(c) {
+  if (c.fund) return;
+  c.fund = { state: 'loading' }; renderChartPanel();
+  try {
+    const j = await workerGet(`/fund?symbol=${encodeURIComponent(c.sym)}`);
+    c.fund = (j.valuation || j.revenue || j.eps) ? { state: 'ok', ...j } : { state: 'noworker' };
+  } catch (e) { c.fund = { state: e.message === 'http404' ? 'empty' : 'err' }; }
+  if (chartCur === c) renderChartPanel();
+}
+function panelFundHTML(c) {
+  const v = c.fund; if (!v || v.state !== 'ok') return `<div class="cp-note">${workerNote(v ? v.state : 'loading')}</div>`;
+  const pct = x => x == null ? '—' : (x > 0 ? '+' : '') + x.toFixed(2) + '%';
+  const col = x => x > 0 ? `style="color:${CHART_UP}"` : x < 0 ? `style="color:${CHART_DN}"` : '';
+  let html = '';
+  if (v.punish) html += `<div class="cp-note" style="color:${CHART_UP}">⚠️ 處置股：${escapeHTML(v.punish.measures || '')}，期間 ${escapeHTML(v.punish.period || '')}</div>`;
+  else if (v.notice) html += `<div class="cp-note" style="color:#E67700">⚠️ 注意股：${escapeHTML(v.notice.info || '')}</div>`;
+  if (v.valuation) html += `<div class="cp-title">評價（${escapeHTML(String(v.valuation.date || ''))}）</div><div class="cp-grid">` +
+    cpRow('本益比', v.valuation.pe != null ? v.valuation.pe.toFixed(2) + ' 倍' : '—') +
+    cpRow('股價淨值比', v.valuation.pb != null ? v.valuation.pb.toFixed(2) + ' 倍' : '—') +
+    cpRow('殖利率', v.valuation.yield != null ? v.valuation.yield.toFixed(2) + '%' : '—') + `</div>`;
+  if (v.revenue) {
+    const r = v.revenue, ym = String(r.month || '');
+    html += `<div class="cp-title">月營收（${ym.slice(0, 3)}年${ym.slice(3)}月${r.industry ? '・' + escapeHTML(r.industry) : ''}）</div><div class="cp-grid">` +
+      cpRow('當月營收', r.amount != null ? (r.amount / 1e5).toFixed(2) + ' 億' : '—') +
+      cpRow('月增率', pct(r.mom), col(r.mom)) + cpRow('年增率', pct(r.yoy), col(r.yoy)) +
+      cpRow('累計年增率', pct(r.cumYoy), col(r.cumYoy)) + `</div>`;
+  }
+  if (v.eps) {
+    const e = v.eps;
+    html += `<div class="cp-title">財報（${escapeHTML(String(e.year || ''))}年 第${escapeHTML(String(e.quarter || ''))}季累計）</div><div class="cp-grid">` +
+      cpRow('累計 EPS', e.eps != null ? e.eps.toFixed(2) + ' 元' : '—') +
+      cpRow('營業收入', e.revenue != null ? (e.revenue / 1e5).toFixed(1) + ' 億' : '—') +
+      cpRow('營業利益率', e.revenue > 0 && e.opIncome != null ? (e.opIncome / e.revenue * 100).toFixed(2) + '%' : '—') +
+      cpRow('稅後淨利率', e.revenue > 0 && e.netIncome != null ? (e.netIncome / e.revenue * 100).toFixed(2) + '%' : '—') + `</div>`;
+  }
+  return html + `<div class="cp-small">資料來源：證交所／櫃買中心公開資料，僅供參考。</div>`;
+}
+async function loadEtfNav(c) {
+  if (c.etfNav !== undefined) return;
+  c.etfNav = null;
+  try { const j = await workerGet(`/etfnav?symbol=${encodeURIComponent(c.sym)}`); if (j && j.estNav != null) c.etfNav = j; } catch (e) {}
+  if (chartCur === c) renderChartPanel();
+}
 function renderChartPanel() {
   const c = chartCur, el = $('chartPanel'), tabs = $('chartPtabs');
   if (!c || c.engine !== 'fugle') { el.innerHTML = ''; tabs.innerHTML = ''; return; }
   if (c.src === 'fut') { tabs.innerHTML = ''; el.innerHTML = panelFutHTML(c); return; }
   if (c.isIndex) { c.ptab = 'quote'; tabs.innerHTML = ''; el.innerHTML = panelQuoteHTML(c); return; }
-  tabs.innerHTML = [['quote', '行情'], ['vol', '分價量'], ['trades', '成交明細'], ['div', '配息'], ...(isEtfSym(c.sym) ? [['hold', '成分股']] : [])]
+  tabs.innerHTML = [['quote', '行情'], ['vol', '分價量'], ['trades', '成交明細'], ['chips', '籌碼'], ['fund', '基本面'], ['div', '配息'], ...(isEtfSym(c.sym) ? [['hold', '成分股']] : [])]
     .map(([k, n]) => `<button type="button" class="${k === c.ptab ? 'on' : ''}" data-ptab="${k}">${n}</button>`).join('');
   const top = el.scrollTop;
-  el.innerHTML = c.ptab === 'vol' ? panelVolHTML(c) : c.ptab === 'trades' ? panelTradesHTML(c) : c.ptab === 'div' ? panelDivHTML(c) : c.ptab === 'hold' ? panelHoldHTML(c) : panelQuoteHTML(c);
+  el.innerHTML = c.ptab === 'vol' ? panelVolHTML(c) : c.ptab === 'trades' ? panelTradesHTML(c) : c.ptab === 'chips' ? panelChipsHTML(c) : c.ptab === 'fund' ? panelFundHTML(c) : c.ptab === 'div' ? panelDivHTML(c) : c.ptab === 'hold' ? panelHoldHTML(c) : panelQuoteHTML(c);
   el.scrollTop = top;
 }
 
@@ -2239,13 +2405,14 @@ function startChart(c) {
   if (c.engine === 'fugle') {
     const cv = document.createElement('canvas'); cv.id = 'chartCanvas'; body.appendChild(cv); bindChartCanvas(cv);
     renderChartPanel(); loadFugleChart(c);
+    if (!c.isIndex && !c.src) { loadDivTab(c); if (isEtfSym(c.sym)) loadEtfNav(c); }
   } else loadTvChart(c);
 }
 function openChartModal(s) {
   $('chartTitle').innerHTML = `${escapeHTML(s.symbol)}${s.name ? `<small>${escapeHTML(s.name)}</small>` : ''}`;
   $('chartModalOverlay').classList.add('show');
   if (!(history.state && history.state.chart)) history.pushState({ chart: 1 }, '');
-  startChart({ sym: s.symbol, stock: s, engine: (s.isIndex || /^\d/.test(s.symbol)) ? 'fugle' : 'tv', isIndex: !!s.isIndex, tf: chartTf, data: [], ma: [[], [], []], vis: 60, off: 0, sel: null, timer: 0, quote: null, year: null, ptab: 'quote', vol: null, trades: null, div: null, hold: null, ind: null });
+  startChart({ sym: s.symbol, stock: s, engine: (s.isIndex || /^\d/.test(s.symbol)) ? 'fugle' : 'tv', isIndex: !!s.isIndex, tf: chartTf, data: [], ma: [[], [], []], vis: 60, off: 0, sel: null, timer: 0, quote: null, year: null, ptab: 'quote', vol: null, trades: null, div: null, hold: null, ind: null, chips: null, fund: null, etfNav: undefined, divMarks: null, bb: null });
 }
 function teardownChart() {
   chartOpenSeq++;
@@ -2268,7 +2435,7 @@ $('chartTfs').addEventListener('click', e => {
 $('chartPtabs').addEventListener('click', e => {
   const b = e.target.closest('button[data-ptab]'); if (!b || !chartCur || chartCur.engine !== 'fugle') return;
   const c = chartCur; c.ptab = b.dataset.ptab; renderChartPanel(); $('chartPanel').scrollTop = 0;
-  if (c.ptab === 'vol') loadVolTab(c); else if (c.ptab === 'trades') loadTradesTab(c); else if (c.ptab === 'div') loadDivTab(c); else if (c.ptab === 'hold') loadHoldTab(c);
+  if (c.ptab === 'vol') loadVolTab(c); else if (c.ptab === 'trades') loadTradesTab(c); else if (c.ptab === 'chips') loadChipsTab(c); else if (c.ptab === 'fund') loadFundTab(c); else if (c.ptab === 'div') loadDivTab(c); else if (c.ptab === 'hold') loadHoldTab(c);
 });
 function openTwiiChart() { openChartModal({ symbol: 'IX0001', name: '臺灣加權指數', isIndex: true }); }
 document.addEventListener('click', e => {

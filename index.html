@@ -28,7 +28,7 @@
 <style>:root{--status-bg:#D3D9E0;}</style>
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png" type="image/png">
-<script>const APP_VER = 'V8.00-security';</script>
+<script>const APP_VER = 'V8.10-features';</script>
 <link rel="preconnect" href="https://finance-news-api.denis0521.workers.dev" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -153,7 +153,7 @@
       <div class="chart-title" id="chartTitle"></div>
       <button type="button" class="btn-close-icon" onclick="closeChartModal()">✕</button>
     </div>
-    <div class="chart-tools"><div class="chart-tfs" id="chartTfs"></div><button type="button" class="chart-sw" id="chartIndBtn" onclick="cycleChartInd()"></button></div>
+    <div class="chart-tools"><div class="chart-tfs" id="chartTfs"></div><button type="button" class="chart-sw" id="chartBBBtn" onclick="toggleBB()"></button><button type="button" class="chart-sw" id="chartIndBtn" onclick="cycleChartInd()"></button></div>
     <div class="chart-info" id="chartInfo"></div>
     <div class="chart-body" id="chartBody"></div>
     <div class="chart-ptabs" id="chartPtabs"></div>
