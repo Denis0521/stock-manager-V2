@@ -36,12 +36,11 @@ function sanitizeTabNames(a) {
   return def.map((d, i) => (typeof a[i] === 'string' && a[i].trim()) ? a[i].trim().slice(0, 20) : d);
 }
 function sanitizeIndices(a) {
-  if (!Array.isArray(a)) return DEFAULT_INDICES.slice();
-  const out = a.filter(x => x && typeof x === 'object').slice(0, 50).map(x => ({
+  if (!Array.isArray(a)) return DEFAULT_INDICES.map(x => ({ ...x }));
+  return a.filter(x => x && typeof x === 'object').slice(0, 50).map(x => ({
     symbol: String(x.symbol ?? '').replace(/[^A-Za-z0-9.^_=-]/g, '').slice(0, 20),
     name: String(x.name ?? '').slice(0, 40)
   })).filter(x => x.symbol);
-  return out.length ? out : DEFAULT_INDICES.slice();
 }
 
 // 🕒 嚴格獲取台灣時區時間 (UTC+8)
@@ -63,7 +62,7 @@ function cleanupOldKeys() {
 }
 
 const STOCK_DICT = {'0050':'元大台灣50','0056':'元大高股息','00878':'國泰永續高股息','00929':'復華台灣科技優息','00919':'群益台灣精選高息','00713':'元大台灣高息低波','006208':'富邦台50','00940':'元大台灣價值高息','00939':'統一台灣高息動能','00679B':'元大美債20年','00687B':'國泰20年美債','00937B':'群益ESG投等債20+','00720B':'元大投資級公司債','00881':'國泰台灣5G+','00891':'中信關鍵半導體','00830':'國泰費城半導體','00715L':'期街口布蘭特正2','00632R':'元大台灣50反1','00915':'凱基優選高股息30','00900':'富邦特選高股息30','2330':'台積電','2317':'鴻海','2454':'聯發科','2308':'台達電','2382':'廣達','2881':'富邦金','2882':'國泰金'};
-const DEFAULT_INDICES = [{symbol:'^DJI',name:'🇺🇸 道瓊工業指數'},{symbol:'^IXIC',name:'🇺🇸 那斯達克指數'},{symbol:'^GSPC',name:'🇺🇸 標普500指數'},{symbol:'^SOX',name:'🇺🇸 費城半導體指數'},{symbol:'TSM',name:'🇹🇼 台積電 ADR'},{symbol:'^N225',name:'🇯🇵 日經225指數'},{symbol:'^KS11',name:'🇰🇷 韓國綜合指數'}];
+const DEFAULT_INDICES = [{symbol:'^DJI',name:'🇺🇸 道瓊工業指數'},{symbol:'^IXIC',name:'🇺🇸 那斯達克指數'},{symbol:'^GSPC',name:'🇺🇸 標普500指數'},{symbol:'^SOX',name:'🇺🇸 費城半導體指數'},{symbol:'TSM',name:'🇹🇼 台積電 ADR'},{symbol:'SKHY',name:'🇰🇷 海力士 ADR'},{symbol:'MU',name:'🇺🇸 美光'},{symbol:'NVDA',name:'🇺🇸 輝達'},{symbol:'^N225',name:'🇯🇵 日經225指數'},{symbol:'^KS11',name:'🇰🇷 韓國綜合指數'}];
 const PROXY_LIST = ['https://api.allorigins.win/raw?url=', 'https://corsproxy.io/?', 'https://api.codetabs.com/v1/proxy?quest=', 'https://thingproxy.freeboard.io/fetch/'];
 const API_TIMEOUT = 5000;
 const CF_WORKER_URL = 'https://yahoo-index-proxy.denis0521.workers.dev';
@@ -76,7 +75,7 @@ const LS = {
   KEYS: {
     FK: 'tw_fugle_key', SFK: 'tw_second_fugle_key', THEME: 'tw_theme',
     CUR_TAB: 'tw_current_tab', TAB_NAMES: 'tw_tab_names', TAB_COUNT: 'tw_tab_count',
-    TICKER: 'tw_show_ticker', FLASH: 'tw_show_flash', NOTICE_IDX: 'tw_notice_stock_features_v1', FOREIGN_IDX: 'tw_custom_foreign_indices',
+    TICKER: 'tw_show_ticker', FLASH: 'tw_show_flash', IDX_MODE: 'tw_idx_display_mode', NOTICE_IDX: 'tw_notice_stock_features_v1', FOREIGN_IDX: 'tw_custom_foreign_indices',
     CACHE_IDX: 'tw_cached_indices', CACHE_TWII: 'tw_cached_twii', CACHE_FUT: 'tw_cached_fut', HIST_CACHE: 'tw_hist_cache_v1',
     STOCK: i => `tw_stock_portfolio_tab_${i}`, RECORD: i => `tw_records_tab_${i}`
   },
@@ -86,7 +85,7 @@ const LS = {
 };
 
 /* ========================================================= 📊 核心狀態 ========================================================= */
-let currentTab = 0, tabCount = 3, showTicker = true, enableFlash = true, currentInterval = 8000;
+let currentTab = 0, tabCount = 3, showTicker = true, enableFlash = true, idxDisplayMode = 'menu', currentInterval = 8000;
 let tabStocks = Array.from({length: 5}, () => []), tabRecords = Array.from({length: 5}, () => []), tabNames = [];
 let fugleKey='', secondFugleKey='', availableIndices = [], cachedGlobalIndices = [], histCache = {}; 
 let showHistCols = false;
@@ -114,6 +113,7 @@ function loadState(){
   tabCount = parseInt(LS.getStr(LS.KEYS.TAB_COUNT, '3'));
   showTicker = LS.getStr(LS.KEYS.TICKER, 'true') === 'true';
   enableFlash = LS.getStr(LS.KEYS.FLASH, 'true') === 'true';
+  idxDisplayMode = LS.getStr(LS.KEYS.IDX_MODE, 'menu') === 'row' ? 'row' : 'menu';
 
   const defaultTabNames = ['分頁 1', '分頁 2', '分頁 3', '分頁 4', '分頁 5'];
   tabNames = sanitizeTabNames(LS.get(LS.KEYS.TAB_NAMES, defaultTabNames));
@@ -136,6 +136,7 @@ function loadState(){
   if (cachedFut) updateFutDOM(cachedFut, true);
 
   $('tickerContainer').style.display = showTicker ? 'flex' : 'none';
+  applyIdxMode();
   if (LS.getStr(LS.KEYS.NOTICE_IDX, '') !== '1') $('noticeOverlay').classList.add('show');
   renderTabs(); renderApiStats();
   
@@ -180,8 +181,27 @@ function toggleTicker() {
   LS.set(LS.KEYS.TICKER, showTicker);
 }
 
-/* ===== 指數板塊下拉選單：與今日損益總計相同，預設收合、點按展開 ===== */
+/* ===== 指數板塊顯示模式：下拉選單（預設，與今日損益總計相同）／原先橫列滑動；無跑馬燈 ===== */
+function applyIdxMode() {
+  const panel = $('idxPanel'); if (!panel) return;
+  const isRow = idxDisplayMode === 'row';
+  panel.classList.toggle('idx-mode-row', isRow);
+  panel.classList.toggle('idx-mode-menu', !isRow);
+  $('idxPanelHead').style.display = isRow ? 'none' : '';
+  const d = $('idxDetails'), b = $('idxToggleBtn');
+  d.style.display = isRow ? 'block' : 'none';
+  b.style.display = isRow ? 'none' : 'block';
+  $('idxPanelHead').setAttribute('aria-expanded', 'false');
+  const btn = $('idxModeToggleBtn');
+  if (btn) btn.textContent = `📊 指數板塊顯示：${isRow ? '原先橫列' : '下拉選單'}`;
+}
+function toggleIdxMode() {
+  idxDisplayMode = idxDisplayMode === 'row' ? 'menu' : 'row';
+  LS.set(LS.KEYS.IDX_MODE, idxDisplayMode);
+  applyIdxMode();
+}
 function toggleIdxPanel(e) {
+  if (idxDisplayMode === 'row') return;
   if (e) e.stopPropagation();
   const d = $('idxDetails'), b = $('idxToggleBtn'), head = $('idxPanelHead');
   const isHidden = d.style.display === 'none';
@@ -197,6 +217,7 @@ function dismissIdxNotice() {
 function toggleFlash() {
   enableFlash = !enableFlash;
   $('flashToggleBtn').textContent = `💡 報價閃爍提醒：${enableFlash ? '已開啟' : '已關閉'}`;
+  $('idxModeToggleBtn').textContent = `📊 指數板塊顯示：${idxDisplayMode === 'row' ? '原先橫列' : '下拉選單'}`;
   LS.set(LS.KEYS.FLASH, enableFlash);
 }
 
@@ -694,7 +715,7 @@ let draggedIdxSymbol = null, lastIdxHtml = null;
 
 function renderGlobalIndices(indices, isOffline = false) {
   if (draggedIdxSymbol) return; // 拖曳中不重建，避免打斷操作
-  const html = indices.map(item => {
+  const html = indices.filter(item => availableIndices.some(idx => idx.symbol === item.symbol)).map(item => {
     const matched = availableIndices.find(idx => idx.symbol === item.symbol);
     const name = matched ? matched.name : item.name;
     const cls = getColorCls(item.pct);
@@ -1012,6 +1033,12 @@ function addForeignIdx() {
   renderForeignIdxConfigList(); showToast(`已新增 ${name}`);
 }
 
+function restoreDefaultIndices() {
+  if (!confirm('確定要恢復預設國外指數嗎？目前列表會被預設清單取代。')) return;
+  availableIndices = DEFAULT_INDICES.map(x => ({ ...x }));
+  LS.set(LS.KEYS.FOREIGN_IDX, availableIndices);
+  renderForeignIdxConfigList(); showToast('已恢復預設指數');
+}
 function deleteForeignIdx(i) {
   if(!confirm(`確定要刪除「${availableIndices[i].name}」嗎？`)) return;
   availableIndices.splice(i, 1); LS.set(LS.KEYS.FOREIGN_IDX, availableIndices); renderForeignIdxConfigList(); showToast('已刪除');
@@ -1026,7 +1053,7 @@ function exportData() {
     tabRecords: Array.from({length: 5}, (_, i) => sanitizeRecords(LS.get(LS.KEYS.RECORD(i), []))),
     tabNames: sanitizeTabNames(LS.get(LS.KEYS.TAB_NAMES, [])),
     theme: LS.getStr(LS.KEYS.THEME, 'light'),
-    tabCount, customForeignIndices: sanitizeIndices(availableIndices), enableFlash
+    tabCount, customForeignIndices: sanitizeIndices(availableIndices), enableFlash, idxDisplayMode
   };
   if (includeKeys) { d.fugleKey = fugleKey; d.secondFugleKey = secondFugleKey; }
   
@@ -1055,6 +1082,7 @@ function importData(e) {
       if (d.tabCount !== undefined) LS.set(LS.KEYS.TAB_COUNT, String(Math.min(5, Math.max(0, parseInt(d.tabCount) || 0))));
       if (d.customForeignIndices !== undefined) LS.set(LS.KEYS.FOREIGN_IDX, sanitizeIndices(maybeJson(d.customForeignIndices)));
       if (d.enableFlash !== undefined) LS.set(LS.KEYS.FLASH, d.enableFlash ? 'true' : 'false');
+      if (d.idxDisplayMode !== undefined) LS.set(LS.KEYS.IDX_MODE, d.idxDisplayMode === 'row' ? 'row' : 'menu');
       alert('🎉 還原成功！'); location.reload();
     } catch(err) { alert('❌ 檔案格式錯誤。'); console.error(err); }
     $('importFile').value = '';

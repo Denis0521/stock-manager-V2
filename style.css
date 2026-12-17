@@ -154,7 +154,7 @@ button:not(.btn-theme):not(.btn-adv):not(.btn-add-hdr):not(.btn-glass-circle):ac
 .tab-btn:hover { color: var(--t-main); filter: brightness(1.05); opacity: 0.85; }
 .tab-btn.active { background: var(--bg-card); color: var(--accent); font-weight: 800; height: 36px; z-index: 3; border-bottom: 2px solid var(--bg-card); box-shadow: none; opacity: 1; }
 
-/* ========================================================= 📈 指數板塊下拉選單（與今日損益總計相同方式） ========================================================= */
+/* ========================================================= 📈 指數板塊：下拉選單（預設）／原先橫列 ========================================================= */
 .summary.idx-panel { padding: 12px 10px; }
 .idx-head-val { font-size: 16px; white-space: nowrap; }
 .idx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -180,6 +180,18 @@ button:not(.btn-theme):not(.btn-adv):not(.btn-add-hdr):not(.btn-glass-circle):ac
 .idx-box-change-row { display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; white-space: nowrap; }
 .idx-box-vol { font-size: 14px; color: var(--t-main); font-weight: 800; white-space: nowrap; }
 .idx-box-src { font-size: 11px; color: var(--t-muted); text-align: right; margin-top: 2px; opacity: 0.7; }
+
+/* 原先橫列模式：同一批指數卡改回橫向滑動（無跑馬燈） */
+.summary.idx-panel.idx-mode-row { padding: 6px 0; }
+.idx-mode-row .idx-divider, .idx-mode-row .idx-collapse-btn { display: none; }
+.idx-mode-row .idx-grid { display: flex; gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
+.idx-mode-row .idx-grid::-webkit-scrollbar { height: 0; }
+.idx-mode-row .idx-card-box { flex: 0 0 auto; min-width: 180px; padding: 6px 12px; scroll-snap-align: start; border: none; border-right: 1px solid var(--border-light); border-radius: 0; background: transparent; }
+.idx-mode-row .idx-card-box:last-child { border-right: none; }
+.idx-mode-row .idx-box-name { font-size: 17px; }
+.idx-mode-row .idx-box-change-row { font-size: 16px; }
+.idx-mode-row .idx-box-vol { font-size: 15px; }
+@media (min-width: 768px) { .idx-mode-row .idx-card-box { min-width: 200px; padding: 8px 14px; } }
 
 /* ========================================================= 📈 內容區塊排版與 Grid 調整 ========================================================= */
 .table-scroll { margin: 0 10px 6px; overflow-x: auto; padding: 0; -webkit-overflow-scrolling: touch; border-top-left-radius: 0; border-top-right-radius: 0; position: relative; z-index: 2; }
