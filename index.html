@@ -28,7 +28,7 @@
 <style>:root{--status-bg:#D3D9E0;}</style>
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png" type="image/png">
-<script>const APP_VER = 'V8.10-features';</script>
+<script>const APP_VER = 'V8.11-idx-menu';</script>
 <link rel="preconnect" href="https://finance-news-api.denis0521.workers.dev" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -66,9 +66,14 @@
   </div>
 </div>
 
-<div class="idx-scroll-container" id="idxScrollContainer">
-  <div class="idx-track" id="idxTrack">
-  <div class="idx-cards" id="idxCards">
+<div class="summary idx-panel" id="idxPanel">
+  <div class="idx-panel-head" id="idxPanelHead" onclick="toggleIdxPanel()" role="button" tabindex="0" aria-expanded="false" aria-controls="idxDetails" style="cursor:pointer;">
+    <div class="sum-row" style="padding-bottom:0;"><span class="lab">📊 指數板塊</span><span class="val idx-head-val" id="idxHeadVal">加權 —</span></div>
+    <div class="sum-toggle-btn" id="idxToggleBtn">▼ 下拉選單</div>
+  </div>
+  <div id="idxDetails" style="display:none;">
+    <div class="sum-divider" style="margin-top:10px;"></div>
+    <div class="idx-grid" id="idxCards">
   <div class="idx-card-box twii-card" data-twii="1" role="button" tabindex="0" aria-label="開啟臺灣加權指數 K 線圖">
     <div class="idx-box-name" id="idxTitle">🇹🇼 臺灣加權指數</div>
     <div class="idx-data-row">
@@ -91,8 +96,8 @@
     </div>
     <div class="idx-box-src" id="futSource">Loading...</div>
   </div>
-  </div>
-  <div class="idx-cards idx-clone" id="idxClone" aria-hidden="true"></div>
+    </div>
+    <div class="sum-toggle-btn" style="margin-top:10px;" onclick="toggleIdxPanel(event)">▲ 收起選單</div>
   </div>
 </div>
 
@@ -238,7 +243,6 @@
       </div>
       <div class="api-section" style="margin-bottom: 16px;">
         <button type="button" id="tickerToggleBtn" onclick="toggleTicker()" style="width: 100%; height: 40px; padding: 0; font-size: 15px; margin-bottom: 8px;">📰 財經新聞列：</button>
-        <button type="button" id="idxMarqueeToggleBtn" onclick="toggleIdxMarquee()" style="width: 100%; height: 40px; padding: 0; font-size: 15px; margin-bottom: 8px;">📊 指數列跑馬燈：</button>
         <button type="button" id="histToggleBtnAdvanced" onclick="toggleHistCols()" style="width: 100%; height: 40px; padding: 0; font-size: 15px; margin-bottom: 8px;">📊 漲跌幅 (歷史)：</button>
         <button type="button" id="flashToggleBtn" onclick="toggleFlash()" style="width: 100%; height: 40px; padding: 0; font-size: 15px; margin-bottom: 8px;">💡 報價閃爍提醒：</button>
         <a class="btn-link" href="https://developer.fugle.tw/docs/key/" target="_blank" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 40px; margin-bottom: 8px; background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 8px; box-shadow: var(--shadow-soft); text-decoration: none; font-size: 15px; font-weight: 800;">🔗 申請 Fugle API Key</a>
@@ -309,7 +313,7 @@
       <h3>二、群組分頁與介面功能</h3>
       <ul>
         <li><strong>多群組管理：</strong>進階設定中最多可開啟 5 個獨立分頁（雙擊標籤可自訂名稱），方便將「存股」、「短線」分開管理。</li>
-        <li><strong>指數卡片拖拽：</strong>首頁上方的國外指數列支援直接以滑鼠或手勢長按拖動排序。</li>
+        <li><strong>指數板塊：</strong>點「▼ 下拉選單」展開各指數區塊，再點「▲ 收起選單」收合；展開後點任一指數可看 K 線，國外指數可用滑鼠拖動排序。</li>
         <li><strong>即時新聞：</strong>首頁上方跑馬燈會即時抓取財經新聞，可於設定中關閉以節省畫面空間。</li>
       </ul>
       <h3>三、🔑 Fugle API 雙引擎設定原則</h3>

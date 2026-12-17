@@ -76,7 +76,7 @@ const LS = {
   KEYS: {
     FK: 'tw_fugle_key', SFK: 'tw_second_fugle_key', THEME: 'tw_theme',
     CUR_TAB: 'tw_current_tab', TAB_NAMES: 'tw_tab_names', TAB_COUNT: 'tw_tab_count',
-    TICKER: 'tw_show_ticker', FLASH: 'tw_show_flash', IDX_MARQUEE: 'tw_idx_marquee', NOTICE_IDX: 'tw_notice_stock_features_v1', FOREIGN_IDX: 'tw_custom_foreign_indices',
+    TICKER: 'tw_show_ticker', FLASH: 'tw_show_flash', NOTICE_IDX: 'tw_notice_stock_features_v1', FOREIGN_IDX: 'tw_custom_foreign_indices',
     CACHE_IDX: 'tw_cached_indices', CACHE_TWII: 'tw_cached_twii', CACHE_FUT: 'tw_cached_fut', HIST_CACHE: 'tw_hist_cache_v1',
     STOCK: i => `tw_stock_portfolio_tab_${i}`, RECORD: i => `tw_records_tab_${i}`
   },
@@ -86,7 +86,7 @@ const LS = {
 };
 
 /* ========================================================= 📊 核心狀態 ========================================================= */
-let currentTab = 0, tabCount = 3, showTicker = true, enableFlash = true, idxMarquee = true, currentInterval = 8000;
+let currentTab = 0, tabCount = 3, showTicker = true, enableFlash = true, currentInterval = 8000;
 let tabStocks = Array.from({length: 5}, () => []), tabRecords = Array.from({length: 5}, () => []), tabNames = [];
 let fugleKey='', secondFugleKey='', availableIndices = [], cachedGlobalIndices = [], histCache = {}; 
 let showHistCols = false;
@@ -114,7 +114,6 @@ function loadState(){
   tabCount = parseInt(LS.getStr(LS.KEYS.TAB_COUNT, '3'));
   showTicker = LS.getStr(LS.KEYS.TICKER, 'true') === 'true';
   enableFlash = LS.getStr(LS.KEYS.FLASH, 'true') === 'true';
-  idxMarquee = LS.getStr(LS.KEYS.IDX_MARQUEE, 'true') === 'true';
 
   const defaultTabNames = ['分頁 1', '分頁 2', '分頁 3', '分頁 4', '分頁 5'];
   tabNames = sanitizeTabNames(LS.get(LS.KEYS.TAB_NAMES, defaultTabNames));
@@ -137,8 +136,6 @@ function loadState(){
   if (cachedFut) updateFutDOM(cachedFut, true);
 
   $('tickerContainer').style.display = showTicker ? 'flex' : 'none';
-  applyIdxMarquee();
-  $('idxScrollContainer').addEventListener('click', toggleIdxPause);
   if (LS.getStr(LS.KEYS.NOTICE_IDX, '') !== '1') $('noticeOverlay').classList.add('show');
   renderTabs(); renderApiStats();
   
@@ -183,48 +180,18 @@ function toggleTicker() {
   LS.set(LS.KEYS.TICKER, showTicker);
 }
 
-/* ===== 指數列跑馬燈（實驗性）：內容複製一份接在後面，位移 -50% 即無縫循環 ===== */
-let idxCloneRaf = 0, idxObserver = null;
-function syncIdxClone() {
-  if (!idxMarquee) return;
-  const src = $('idxCards'), box = $('idxScrollContainer');
-  $('idxClone').innerHTML = src.innerHTML.replace(/\sid="[^"]*"/g, '').replace(/\sdraggable="[^"]*"/g, '');
-  box.style.setProperty('--idx-vw', box.clientWidth + 'px');
-  box.style.setProperty('--idx-dur', Math.max(14, (src.offsetWidth || 1) / 45) + 's');
-}
-function scheduleIdxClone() { if (!idxMarquee) return; cancelAnimationFrame(idxCloneRaf); idxCloneRaf = requestAnimationFrame(syncIdxClone); }
-function applyIdxMarquee() {
-  const box = $('idxScrollContainer');
-  box.classList.toggle('idx-marquee', idxMarquee);
-  $('idxCards').querySelectorAll('.draggable-card').forEach(c => c.setAttribute('draggable', idxMarquee ? 'false' : 'true'));
-  if (idxMarquee) {
-    box.scrollLeft = 0;
-    if (!idxObserver) {
-      idxObserver = new MutationObserver(scheduleIdxClone);
-      idxObserver.observe($('idxCards'), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
-      window.addEventListener('resize', scheduleIdxClone);
-    }
-    syncIdxClone();
-  } else {
-    $('idxClone').innerHTML = '';
-    box.classList.remove('idx-paused');
-    box.style.removeProperty('--idx-vw'); box.style.removeProperty('--idx-dur');
-  }
-}
-function toggleIdxPause(e) {
-  if (!idxMarquee) return;
-  if (e && e.target instanceof Element && e.target.closest('a,button,input,[data-twii],.fut-card,.draggable-card')) return;
-  $('idxScrollContainer').classList.toggle('idx-paused');
+/* ===== 指數板塊下拉選單：與今日損益總計相同，預設收合、點按展開 ===== */
+function toggleIdxPanel(e) {
+  if (e) e.stopPropagation();
+  const d = $('idxDetails'), b = $('idxToggleBtn'), head = $('idxPanelHead');
+  const isHidden = d.style.display === 'none';
+  d.style.display = isHidden ? 'block' : 'none';
+  b.style.display = isHidden ? 'none' : 'block';
+  head.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
 }
 function dismissIdxNotice() {
   LS.set(LS.KEYS.NOTICE_IDX, '1');
   closeModalById('noticeOverlay');
-}
-function toggleIdxMarquee() {
-  idxMarquee = !idxMarquee;
-  $('idxMarqueeToggleBtn').textContent = `📊 指數列跑馬燈：${idxMarquee ? '已開啟' : '已關閉'}`;
-  LS.set(LS.KEYS.IDX_MARQUEE, idxMarquee);
-  applyIdxMarquee();
 }
 
 function toggleFlash() {
@@ -547,6 +514,11 @@ function updateTwiiDOM(res, isOffline = false) {
   if(els.c) { els.c.textContent = getSign(res.change) + res.change.toFixed(2); els.c.className = getColorCls(res.change); }
   if(els.pct) { els.pct.textContent = `(${getSign(res.changePercent)}${res.changePercent.toFixed(2)}%)`; els.pct.className = getColorCls(res.changePercent); }
   if(els.s) els.s.textContent = `via ${res.source} ${isOffline ? '(快取)' : new Date().toLocaleTimeString('zh-TW',{hour12:false, hour:'2-digit',minute:'2-digit'})}`;
+  const headVal = $('idxHeadVal');
+  if (headVal) {
+    headVal.textContent = `加權 ${res.price.toLocaleString('en-US',{maximumFractionDigits:0})} (${getSign(res.changePercent)}${res.changePercent.toFixed(2)}%)`;
+    headVal.className = `val idx-head-val ${getColorCls(res.change)}`;
+  }
 }
 
 /* 臺灣指數期貨（近月）：資料來自自己的 Worker，含日盤與夜盤 */
@@ -726,7 +698,7 @@ function renderGlobalIndices(indices, isOffline = false) {
     const matched = availableIndices.find(idx => idx.symbol === item.symbol);
     const name = matched ? matched.name : item.name;
     const cls = getColorCls(item.pct);
-    return `<div class="idx-card-box draggable-card" draggable="${idxMarquee ? 'false' : 'true'}" data-symbol="${escapeHTML(item.symbol)}">
+    return `<div class="idx-card-box draggable-card" draggable="true" data-symbol="${escapeHTML(item.symbol)}">
       <div class="idx-box-name">${escapeHTML(name)}${isOffline ? '<span style="color:var(--t-muted);font-size:12px;margin-left:6px;opacity:0.8;">(離線)</span>' : ''}</div>
       <div class="idx-data-row">
         <div class="idx-box-price-wrap"><span class="idx-box-price">${item.price.toLocaleString('en-US', {maximumFractionDigits:2})}</span></div>
@@ -742,15 +714,14 @@ function renderGlobalIndices(indices, isOffline = false) {
   }).join('');
   if (html === lastIdxHtml) return; // 內容沒變就不動 DOM
   lastIdxHtml = html;
-  const container = $('idxScrollContainer'), cards = $('idxCards'), sl = container.scrollLeft;
+  const cards = $('idxCards');
   cards.querySelectorAll('.idx-card-box.draggable-card').forEach(e => e.remove());
   cards.insertAdjacentHTML('beforeend', html);
-  container.scrollLeft = sl; // 保留使用者的橫向捲動位置
 }
 
 // 拖曳事件只在容器綁一次（事件委派），不必每次重繪都重新綁定
 function initIdxDrag() {
-  const c = $('idxScrollContainer');
+  const c = $('idxCards');
   const cardOf = e => (e.target instanceof Element) ? e.target.closest('.idx-card-box.draggable-card') : null;
 
   c.addEventListener('dragstart', e => {
@@ -991,7 +962,6 @@ function openModal(){
   $('tickerToggleBtn').textContent = `📰 財經新聞列：${showTicker ? '已開啟' : '已關閉'}`;
   $('flashToggleBtn').textContent = `💡 報價閃爍提醒：${enableFlash ? '已開啟' : '已關閉'}`;
   $('appVerBox').textContent = '版本：' + APP_VER;
-  $('idxMarqueeToggleBtn').textContent = `📊 指數列跑馬燈：${idxMarquee ? '已開啟' : '已關閉'}`;
   applyHistColsState(); 
   ['fugleKey','secondFugleKey'].forEach((id, i) => {
     const el = $(`${id}Status`), val = i===0 ? fugleKey : secondFugleKey;
@@ -1056,7 +1026,7 @@ function exportData() {
     tabRecords: Array.from({length: 5}, (_, i) => sanitizeRecords(LS.get(LS.KEYS.RECORD(i), []))),
     tabNames: sanitizeTabNames(LS.get(LS.KEYS.TAB_NAMES, [])),
     theme: LS.getStr(LS.KEYS.THEME, 'light'),
-    tabCount, customForeignIndices: sanitizeIndices(availableIndices), enableFlash, idxMarquee
+    tabCount, customForeignIndices: sanitizeIndices(availableIndices), enableFlash
   };
   if (includeKeys) { d.fugleKey = fugleKey; d.secondFugleKey = secondFugleKey; }
   
@@ -1085,7 +1055,6 @@ function importData(e) {
       if (d.tabCount !== undefined) LS.set(LS.KEYS.TAB_COUNT, String(Math.min(5, Math.max(0, parseInt(d.tabCount) || 0))));
       if (d.customForeignIndices !== undefined) LS.set(LS.KEYS.FOREIGN_IDX, sanitizeIndices(maybeJson(d.customForeignIndices)));
       if (d.enableFlash !== undefined) LS.set(LS.KEYS.FLASH, d.enableFlash ? 'true' : 'false');
-      if (d.idxMarquee !== undefined) LS.set(LS.KEYS.IDX_MARQUEE, d.idxMarquee ? 'true' : 'false');
       alert('🎉 還原成功！'); location.reload();
     } catch(err) { alert('❌ 檔案格式錯誤。'); console.error(err); }
     $('importFile').value = '';
@@ -2426,7 +2395,10 @@ function closeChartModal() {
 }
 window.addEventListener('popstate', () => { if ($('chartModalOverlay').classList.contains('show')) teardownChart(); });
 $('chartModalOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeChartModal(); });
-document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.matches('[data-twii]')) { e.preventDefault(); openTwiiChart(); } });
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.matches('[data-twii]')) { e.preventDefault(); openTwiiChart(); }
+  else if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.id === 'idxPanelHead') { e.preventDefault(); toggleIdxPanel(); }
+});
 $('chartTfs').addEventListener('click', e => {
   const b = e.target.closest('button[data-tf]'); if (!b || !chartCur || chartCur.engine !== 'fugle') return;
   chartCur.tf = b.dataset.tf; if (b.dataset.tf !== 'T') chartTf = b.dataset.tf; // 「即時」只屬於指數／期貨，不影響個股預設週期

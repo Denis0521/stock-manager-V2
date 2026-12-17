@@ -53,7 +53,7 @@ body.gray-light {
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Noto Sans TC,sans-serif; background:var(--bg); color:var(--t-main); padding:0 0 60px; min-height:100vh; font-size:15px; overflow-x:hidden; transition:background-color 0.4s ease, color 0.4s ease}
 input,select,button{font-family:inherit;font-size:inherit;outline:none;text-align:center}
 
-.header, .card, .idx-scroll-container, .table-scroll, .summary, .hist-item, .backup-box { 
+.header, .card, .table-scroll, .summary, .hist-item, .backup-box { 
   background: var(--bg-card); box-shadow: var(--shadow-soft); border-radius: 12px; transition: background-color 0.4s ease, box-shadow 0.4s ease; border: 1px solid var(--border-light);
 }
 .header { box-shadow: var(--shadow-strong); border-bottom: 2px solid var(--s-dark); border-radius: 0 0 16px 16px; padding: 12px 10px 4px 10px; display: flex; flex-direction: column; position: sticky; top: 0; z-index: 100; transition: transform 0.4s ease, filter 0.4s ease, box-shadow 0.4s ease, color 0.4s ease, background-color 0.4s ease, border-color 0.4s ease, opacity 0.4s ease; }
@@ -154,27 +154,31 @@ button:not(.btn-theme):not(.btn-adv):not(.btn-add-hdr):not(.btn-glass-circle):ac
 .tab-btn:hover { color: var(--t-main); filter: brightness(1.05); opacity: 0.85; }
 .tab-btn.active { background: var(--bg-card); color: var(--accent); font-weight: 800; height: 36px; z-index: 3; border-bottom: 2px solid var(--bg-card); box-shadow: none; opacity: 1; }
 
-/* ========================================================= 📈 指數滑動卡片區調整 ========================================================= */
-.idx-scroll-container { margin: 6px 10px; overflow-x: auto; display: flex; gap: 0; padding: 6px 0; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
-.idx-scroll-container::-webkit-scrollbar { height: 0; }
-.idx-card-box { flex: 0 0 auto; min-width: 180px; padding: 6px 12px; scroll-snap-align: start; border-right: 1px solid var(--s-dark); text-align: left; user-select: none; transition: transform 0.2s, opacity 0.2s; display: flex; flex-direction: column; justify-content: center; }
+/* ========================================================= 📈 指數板塊下拉選單（與今日損益總計相同方式） ========================================================= */
+.summary.idx-panel { padding: 12px 10px; }
+.idx-head-val { font-size: 16px; white-space: nowrap; }
+.idx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 768px) {
+  .idx-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .idx-head-val { font-size: 19px; }
+}
+@media (min-width: 1100px) { .idx-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.idx-card-box { min-width: 0; padding: 8px; text-align: left; user-select: none; transition: transform 0.2s, opacity 0.2s; display: flex; flex-direction: column; justify-content: center; border: 1px solid var(--border-light); border-radius: 12px; background: var(--row-alt, var(--bg)); }
 .idx-card-box.draggable-card { cursor: grab; }
 .idx-card-box.draggable-card:active { cursor: grabbing; }
 .idx-card-box.dragging { opacity: 0.4; transform: scale(0.95); }
 .idx-card-box.drag-over { border-left: 3px solid var(--accent); }
-.idx-card-box:last-child { border-right: none; }
 .idx-card-box.twii-card { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .idx-card-box.twii-card:active { opacity: 0.7; }
 .idx-card-box.fut-card { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .idx-card-box.fut-card:active { opacity: 0.7; }
-.idx-marquee .idx-card-box.twii-card { cursor: pointer; }
 
-.idx-box-name { font-size: 17px; color: var(--t-muted); font-weight: 700; line-height: 1.2; margin-bottom: 2px; } 
-.idx-data-row { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; margin-top: 1px; }
+.idx-box-name { font-size: 16px; color: var(--t-muted); font-weight: 700; line-height: 1.25; margin-bottom: 2px; overflow-wrap: anywhere; }
+.idx-data-row { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; margin-top: 1px; flex-wrap: wrap; row-gap: 0; }
 .idx-box-price-wrap { display: flex; align-items: baseline; gap: 6px; }
-.idx-box-price { font-size: 17px; font-weight: 800; color: var(--t-main); text-shadow: -1px -1px 1px var(--protrude-l), 1px 1px 1px var(--protrude-d); } 
-.idx-box-change-row { display: flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 700; white-space: nowrap; }
-.idx-box-vol { font-size: 15px; color: var(--t-main); font-weight: 800; white-space: nowrap; } 
+.idx-box-price { font-size: 17px; font-weight: 800; color: var(--t-main); text-shadow: -1px -1px 1px var(--protrude-l), 1px 1px 1px var(--protrude-d); }
+.idx-box-change-row { display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.idx-box-vol { font-size: 14px; color: var(--t-main); font-weight: 800; white-space: nowrap; }
 .idx-box-src { font-size: 11px; color: var(--t-muted); text-align: right; margin-top: 2px; opacity: 0.7; }
 
 /* ========================================================= 📈 內容區塊排版與 Grid 調整 ========================================================= */
@@ -363,7 +367,7 @@ body.tech #modalOverlay .modal button, body.tech #modalOverlay .modal .btn-link,
   .modal-close { font-size: 19px; padding: 16px; }
   .btn-backup { font-size: 17px; padding: 10px 14px; }
   .v-box { font-size: 15px; }
-  .idx-card-box { min-width: 200px; padding: 8px 14px; }
+  .idx-card-box { padding: 8px 12px; }
   .idx-box-name { font-size: 17px; }
   .idx-box-price { font-size: 17px; } 
   .idx-box-change-row { font-size: 17px; }
@@ -462,7 +466,7 @@ body.tech {
   --shadow-inset: inset 4px 5px 9px var(--s-dark), inset -3px -3px 8px rgba(61,139,255,.10), inset 0 0 12px rgba(61,139,255,.20);
 }
 /* 釉面卡片 */
-.card, .idx-scroll-container, .summary, .hist-item, .backup-box {
+.card, .summary, .hist-item, .backup-box {
   background: linear-gradient(158deg, var(--glaze-top) 0%, var(--bg-card) 46%, var(--glaze-bot) 100%);
   border-radius: 18px; border-color: var(--border-light);
 }
@@ -574,7 +578,6 @@ body.tech .ticker-source { color: var(--a1); }
 
 /* 指數卡、持股列表 */
 .idx-box-name, .card-title, .list-header, .manual-content h3 { font-family: var(--f-head); }
-.idx-card-box { border-right-color: var(--border-light); }
 .list-header { background: var(--row-alt); color: var(--accent); border-bottom-color: var(--a1); }
 .list-header > div:nth-child(1) { background: var(--row-alt); }
 .srow:nth-child(even) { background: var(--row-alt); }
@@ -635,24 +638,6 @@ body.tech .idx-box-name { color: #fff; }
 .ticker-item, .ticker-source { color: #000 !important; }
 body.tech .ticker-item, body.tech .ticker-source { color: #fff !important; }
 
-/* 指數列跑馬燈（實驗性）：關閉時外層包裝不參與版面，與原設計完全相同 */
-.idx-track, .idx-cards { display: contents; }
-.idx-clone { display: none; }
-.idx-scroll-container.idx-marquee { overflow: hidden; scroll-snap-type: none; }
-.idx-marquee .idx-track { display: flex; flex: 0 0 auto; width: max-content; animation: idxMarquee var(--idx-dur, 30s) linear infinite; will-change: transform; }
-.idx-marquee .idx-cards { display: flex; flex: 0 0 auto; min-width: var(--idx-vw, 0px); }
-.idx-marquee .idx-clone { display: flex; }
-.idx-marquee .idx-card-box:last-child { border-right: 1px solid var(--s-dark); }
-.idx-marquee .idx-card-box { scroll-snap-align: none; cursor: default; }
-.idx-marquee.idx-paused .idx-track { animation-play-state: paused; }
-.idx-marquee { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-@keyframes idxMarquee { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
-@media (prefers-reduced-motion: reduce) {
-  .idx-marquee .idx-track { animation: none; }
-  .idx-marquee .idx-clone { display: none; }
-  .idx-scroll-container.idx-marquee { overflow-x: auto; }
-}
-
 /* 關閉 X：原本被之後才出現的標題（我加了 position:relative）蓋住而點不到，且內容捲動時會跟著捲走 */
 .btn-close-icon {
   z-index: 1001; border-radius: 50% !important; cursor: pointer;
@@ -679,7 +664,7 @@ body.tech .tab-btn, body.tech .tab-btn:hover, body.tech .tab-btn.active { color:
 /* 第一塊（標題列）與第三塊（持股表）：四角都做成弧形 */
 .header { border-radius: 18px !important; box-shadow: 8px 12px 22px -4px var(--s-dark), 2px 3px 0 -1px var(--border-light), inset 0 2px 1px var(--hl), inset 0 -4px 8px var(--rim-shade) !important; border-top-color: transparent !important; border-left-color: transparent !important; border-right-color: transparent !important; }
 .table-scroll { border-radius: 18px !important; background: linear-gradient(158deg, var(--glaze-top) 0%, var(--bg-card) 46%, var(--glaze-bot) 100%) !important; box-shadow: var(--shadow-soft) !important; }
-.card, .idx-scroll-container, .summary { border-radius: 18px !important; }
+.card, .summary { border-radius: 18px !important; }
 /* 標題列上方兩個圓角後面的底色，與狀態列顏色一致 */
 body::before { content:""; position: fixed; top: 0; left: 0; right: 0; height: calc(env(safe-area-inset-top, 0px) + 30px); background: var(--status-bg, var(--bg)); z-index: 99; pointer-events: none; }
 /* 新聞跑馬燈：漂浮文字效果（上方高光＋下方柔和投影） */
