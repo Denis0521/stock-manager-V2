@@ -455,15 +455,28 @@ async function fetchTextCached(url, ttl) {
 // 融資融券（最新一日）；四個餘額欄位缺一就整組回 null，避免 App 對 null 做 toLocaleString 當掉
 async function fetchMargin(market, symbol) {
   if (market === 'TWSE') {
-    const j = await fetchJsonCached('https://openapi.twse.com.tw/v1/exchangeReport/MI_MARGN', 600);
-    const mr = Array.isArray(j) ? j.find(x => String(x['股票代號'] ?? '').trim() === symbol) : null;
-    if (!mr) return null;
-    const margin = {
-      marginDate: normalizeDate8(pick(mr, ['日期', '出表日期', 'Date'])),
-      marginBal: pNum(mr['融資今日餘額']), marginPrev: pNum(mr['融資前日餘額']),
-      shortBal: pNum(mr['融券今日餘額']), shortPrev: pNum(mr['融券前日餘額'])
-    };
-    return [margin.marginBal, margin.marginPrev, margin.shortBal, margin.shortPrev].every(v => v !== null) ? margin : null;
+    // OpenAPI MI_MARGN 每列沒有日期欄位，改用帶日期參數的 rwd 端點逐日往回找
+    // 最近一個已發布的交易日，餘額與日期同源才不會對不上。未發布時 stat!=='OK'。
+    // tables[1] 欄位：代號|名稱|融資買進|賣出|現金償還|前日餘額|今日餘額|限額|
+    //                融券買進|賣出|現券償還|前日餘額|今日餘額|限額|資券互抵|註記
+    for (let back = 0; back < 10; back++) {
+      const d = new Date(Date.now() + 8 * 3600e3 - back * 864e5);
+      if ([0, 6].includes(d.getUTCDay())) continue;
+      const ds = d.toISOString().slice(0, 10).replace(/-/g, '');
+      const j = await fetchJsonCached(
+        `https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=${ds}&selectType=ALL&response=json`, t86Ttl(back));
+      if (!j || j.stat !== 'OK' || !Array.isArray(j.tables)) continue;
+      const tbl = j.tables.find(t => Array.isArray(t.data) && t.data.some(r => Array.isArray(r) && String(r[0]).trim() === symbol));
+      const r = tbl ? tbl.data.find(x => Array.isArray(x) && String(x[0]).trim() === symbol) : null;
+      if (!r || r.length < 13) continue;
+      const margin = {
+        marginDate: normalizeDate8(j.date) || ds,
+        marginBal: pNum(r[6]), marginPrev: pNum(r[5]),
+        shortBal: pNum(r[12]), shortPrev: pNum(r[11])
+      };
+      return [margin.marginBal, margin.marginPrev, margin.shortBal, margin.shortPrev].every(v => v !== null) ? margin : null;
+    }
+    return null;
   }
   const j = await fetchJsonCached('https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance', 600);
   const r = Array.isArray(j) ? j.find(x => String(x.SecuritiesCompanyCode ?? '').trim() === symbol) : null;
@@ -607,26 +620,45 @@ function moneyDjMatches(html, symbol) {
 }
 
 // 解析 MoneyDJ 持股表：個股名稱 | 投資比例(%) | 持有股數
+// 只取「持股明細」表本身：以表頭定位欄位，遇到下一個表頭（如頁尾 ETF 熱門點閱排行
+// 的「ETF代碼 | 市價 | 一日報酬%」）就停，避免把其他表格的列當持股。
 function parseHoldings(html) {
   const text = s => s.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-  const rows = [];
+  const rows = []; let cols = null;
   for (const tr of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
     const tds = [...tr[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x => text(x[1]));
-    if (tds.length < 3 || !tds[0] || !/^-?[\d,]+(\.\d+)?$/.test(tds[1])) continue;
-    if (/^(合計|總計|小計)$/.test(tds[0])) continue; // 合計列不是持股
-    const weight = parseFloat(tds[1].replace(/,/g, ''));
-    const shares = parseFloat(tds[2].replace(/,/g, ''));
+    if (tds.length < 3) continue;
+    const nameIdx = tds.findIndex(t => t.includes('個股名稱'));
+    const weightIdx = tds.findIndex(t => t.includes('投資比例'));
+    const sharesIdx = tds.findIndex(t => t.includes('持有股數'));
+    if (nameIdx >= 0 && weightIdx >= 0 && sharesIdx >= 0) {
+      cols = { name: nameIdx, weight: weightIdx, shares: sharesIdx };
+      continue;
+    }
+    if (!cols) continue;
+    // 持股表結束：後續出現其他表格表頭（熱門排行/相關 ETF 等）就停止
+    if (tds.some(t => t.includes('ETF代碼') || t.includes('一日報酬') || t === '市價')) break;
+    const rawName = tds[cols.name] || '';
+    if (!rawName || /^(合計|總計|小計)$/.test(rawName)) continue; // 合計列不是持股
+    if (!/^-?[\d,]+(\.\d+)?$/.test(tds[cols.weight] || '')) continue;
+    const weight = parseFloat(tds[cols.weight].replace(/,/g, ''));
+    const shares = parseFloat(String(tds[cols.shares] || '').replace(/,/g, ''));
     if (!isFinite(weight) || weight <= 0 || weight > 100) continue;
-    const m = tds[0].match(/^(.*?)\s*\(([\w.\-]+)\)\s*$/); // 例：台積電(2330.TW)
-    rows.push({ name: m ? m[1] : tds[0], symbol: m ? m[2] : '', weight,
+    const m = rawName.match(/^(.*?)\s*\(([\w.\-]+)\)\s*$/); // 例：台積電(2330.TW)
+    rows.push({ name: m ? m[1] : rawName, symbol: m ? m[2] : '', weight,
       shares: isFinite(shares) && shares >= 0 ? shares : null });
   }
-  const d = html.match(/資料日期[:：]\s*(\d{4}\/\d{1,2}\/\d{1,2})/);
+  // 資料日期取「持股明細」區段的那個（頁面上區域/產業分佈也有各自的資料日期，較舊）
+  const seg = html.slice(Math.max(0, html.indexOf('持股明細')));
+  const d = seg.match(/資料日期[:：]\s*(\d{4}\/\d{1,2}\/\d{1,2})/)
+    || html.match(/資料日期[:：]\s*(\d{4}\/\d{1,2}\/\d{1,2})/);
   return { date: d ? d[1] : null, rows };
 }
 
-// 解析 MoneyDJ「ETF 配息狀況」表：配息基準日 | 除息日 | 發放日 | 幣別 | … | 配息金額
-// 金額欄位找不到或解析失敗一律 null，絕不亂抓列尾其他正數（可能是年化配息率/總額）。
+// 解析 MoneyDJ「ETF 配息狀況」表：配息基準日 | 除息日 | 登記日 | 發放日 | 幣別 | 配息總額 | 年化配息率(%)
+// 注意欄名「配息總額」在 MoneyDJ 實際是每單位配息金額（0056 為 1.72、0050 為 0.60，
+// 頁面說明年化配息率公式也以每單位配息金額計算），不是整檔基金總額。
+// 金額欄位找不到或解析失敗一律 null，絕不亂抓年化配息率當金額。
 function parseDivTable(html) {
   const text = s => s.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
   const dateRe = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/;
@@ -636,11 +668,12 @@ function parseDivTable(html) {
     const tds = [...tr[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x => text(x[1]));
     if (!tds.length) continue;
     if (tds.some(t => t.includes('除息日'))) {
-      // 金額欄優先序：每單位金額 > 配息金額 > 息值 > 一般「金額」（排除「總額」，那不是每單位金額）
+      // 金額欄優先序：每單位金額 > 配息金額 > 配息總額（MoneyDJ 每單位金額的欄名）> 息值 > 一般「金額」
       let amt = tds.findIndex(t => t.includes('每單位'));
       if (amt < 0) amt = tds.findIndex(t => t.includes('配息金額'));
+      if (amt < 0) amt = tds.findIndex(t => t.includes('配息總額'));
       if (amt < 0) amt = tds.findIndex(t => t.includes('息值'));
-      if (amt < 0) amt = tds.findIndex(t => t.includes('金額') && !t.includes('總額'));
+      if (amt < 0) amt = tds.findIndex(t => t.includes('金額'));
       cols = {
         base: tds.findIndex(t => t.includes('配息基準日')), ex: tds.findIndex(t => t.includes('除息日')),
         pay: tds.findIndex(t => t.includes('發放日')), amt,
@@ -650,7 +683,8 @@ function parseDivTable(html) {
     }
     if (!cols || cols.ex < 0) continue;
     const ex = iso(tds[cols.ex]); if (!ex) continue;
-    const amount = cols.amt >= 0 ? pNum(tds[cols.amt]) : null;
+    let amount = cols.amt >= 0 ? pNum(tds[cols.amt]) : null;
+    if (amount !== null && (amount < 0 || amount > 1000)) amount = null; // 每單位金額不可能上千，防欄位對錯抓到總額
     const y = cols.yld >= 0 ? pNum(tds[cols.yld]) : null;
     out.push({ base: cols.base >= 0 ? iso(tds[cols.base]) : null, ex,
       pay: cols.pay >= 0 ? iso(tds[cols.pay]) : null, amount, yield: y });
