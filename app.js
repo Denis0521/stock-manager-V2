@@ -605,7 +605,7 @@ async function fetchHistoryData(sym) {
   return res;
 }
 
-/* 市場燈號：黃燈交易中／灰燈休市（不用紅綠，避免與漲跌色混淆；美股期貨交易中即黃燈） */
+/* 市場狀態框：黃框交易中／灰框休市（不用紅綠，避免與漲跌色混淆；美股期貨交易中即黃框） */
 const MARKET_HOURS = {
   'ES=F': ['America/New_York', 570, 960], 'NQ=F': ['America/New_York', 570, 960],
   '^DJI': ['America/New_York', 570, 960], '^IXIC': ['America/New_York', 570, 960],
@@ -615,8 +615,8 @@ const MARKET_HOURS = {
   '^N225': ['Asia/Tokyo', 540, 930], '^KS11': ['Asia/Seoul', 540, 930],
   '^TWII': ['Asia/Taipei', 540, 810]
 };
-function marketSessionIcon(sym) {
-  const m = MARKET_HOURS[sym]; if (!m) return '';
+function marketOpen(sym) {
+  const m = MARKET_HOURS[sym]; if (!m) return null;
   try {
     const p = {};
     for (const part of new Intl.DateTimeFormat('en-US', { timeZone: m[0], weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date())) p[part.type] = part.value;
@@ -631,14 +631,16 @@ function marketSessionIcon(sym) {
     } else {
       open = !['Sat', 'Sun'].includes(p.weekday) && mins >= m[1] && mins < m[2];
     }
-    return open ? ' <span style="color:#F59E0B; font-size:11px; vertical-align:2px;">●</span>' : ' <span style="color:#9CA3AF; font-size:11px; vertical-align:2px;">●</span>';
-  } catch (e) { return ''; }
+    return open;
+  } catch (e) { return null; }
 }
 
 function updateTwiiDOM(res, isOffline = false) {
   if(!res) return;
+  const twiiCard = document.querySelector('.twii-card');
+  if (twiiCard) twiiCard.style.border = `2px solid ${marketOpen('^TWII') ? '#F59E0B' : '#C9CED6'}`;
   const titleBox = $('idxTitle');
-  if(titleBox) titleBox.innerHTML = `🇹🇼 臺灣加權指數${marketSessionIcon('^TWII')}${isOffline ? '<span style="color:var(--t-muted); font-size:12px; margin-left:6px; opacity:0.8;">(離線)</span>' : ''}`;
+  if(titleBox) titleBox.innerHTML = `🇹🇼 臺灣加權指數${isOffline ? '<span style="color:var(--t-muted); font-size:12px; margin-left:6px; opacity:0.8;">(離線)</span>' : ''}`;
   
   const els = { p: $('idxPrice'), c: $('idxChange'), pct: $('idxPct'), v: $('idxVolume'), s: $('idxSource') };
   if(els.p) els.p.textContent = Number.isFinite(res.price) ? res.price.toLocaleString('en-US',{maximumFractionDigits:0}) : '—';
@@ -661,14 +663,16 @@ function updateTwiiDOM(res, isOffline = false) {
     headVal.className = 'val idx-head-val';
   }
 }
+const sessionFrame = sym => { const o = marketOpen(sym); return o === null ? '' : ` style="border:2px solid ${o ? '#F59E0B' : '#C9CED6'}"`; };
 
 /* 臺灣指數期貨（近月）：資料來自自己的 Worker，含日盤與夜盤 */
 function updateFutDOM(d, isOffline = false) {
   const f = d && d.near; if (!f || f.price == null) return;
-  const sess = (d.session === 'night' || d.session === 'day') ? ' <span style="color:#F59E0B; font-size:11px; vertical-align:2px;">●</span>' : ' <span style="color:#9CA3AF; font-size:11px; vertical-align:2px;">●</span>';
-  const tag = isOffline ? '(離線)' : sess;
+  const futOpen = d.session === 'night' || d.session === 'day';
+  const futCard = document.querySelector('.fut-card');
+  if (futCard) futCard.style.border = `2px solid ${futOpen ? '#F59E0B' : '#C9CED6'}`;
   const titleBox = $('futTitle');
-  if (titleBox) titleBox.innerHTML = `🇹🇼 臺灣指數期貨${isOffline ? '<span style="color:var(--t-muted); font-size:12px; margin-left:6px; opacity:0.8;">(離線)</span>' : sess}`;
+  if (titleBox) titleBox.innerHTML = `🇹🇼 臺灣指數期貨${isOffline ? '<span style="color:var(--t-muted); font-size:12px; margin-left:6px; opacity:0.8;">(離線)</span>' : ''}`;
   const els = { p: $('futPrice'), c: $('futChange'), pct: $('futPct'), v: $('futVolume'), s: $('futSource') };
   if (els.p) els.p.textContent = f.price.toLocaleString('en-US', { maximumFractionDigits: 0 });
   if (els.v) els.v.textContent = f.volume > 0 ? `(${f.volume.toLocaleString()} 口)` : '(—)';
@@ -852,8 +856,8 @@ function renderGlobalIndices(indices, isOffline = false) {
     const matched = availableIndices.find(idx => idx.symbol === item.symbol);
     const name = matched ? matched.name : item.name;
     const cls = getColorCls(item.pct);
-    return `<div class="idx-card-box draggable-card" draggable="true" data-symbol="${escapeHTML(item.symbol)}">
-      <div class="idx-box-name">${escapeHTML(name)}${marketSessionIcon(item.symbol)}${isOffline ? '<span style="color:var(--t-muted);font-size:12px;margin-left:6px;opacity:0.8;">(離線)</span>' : ''}</div>
+    return `<div class="idx-card-box draggable-card" draggable="true" data-symbol="${escapeHTML(item.symbol)}"${sessionFrame(item.symbol)}>
+      <div class="idx-box-name">${escapeHTML(name)}${isOffline ? '<span style="color:var(--t-muted);font-size:12px;margin-left:6px;opacity:0.8;">(離線)</span>' : ''}</div>
       <div class="idx-data-row">
         <div class="idx-box-price-wrap"><span class="idx-box-price">${item.price.toLocaleString('en-US', {maximumFractionDigits:2})}</span></div>
       </div>
