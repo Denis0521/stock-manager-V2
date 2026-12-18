@@ -618,7 +618,8 @@ function updateTwiiDOM(res, isOffline = false) {
   if(els.s) els.s.textContent = `via ${res.source} ${isOffline ? '(快取)' : new Date().toLocaleTimeString('zh-TW',{hour12:false, hour:'2-digit',minute:'2-digit'})}`;
   const headVal = $('idxHeadVal');
   if (headVal) {
-    headVal.textContent = `加權 ${Number.isFinite(res.price) ? res.price.toLocaleString('en-US',{maximumFractionDigits:0}) : '—'} (${Number.isFinite(res.changePercent) ? getSign(res.changePercent) + res.changePercent.toFixed(2) : '—'}%)${isOffline ? ' (離線)' : ''}`;
+    const volTxt = res.volume > 0 ? ` 量 ${Math.round(res.volume / 100000000).toLocaleString()}億` : '';
+    headVal.textContent = `${Number.isFinite(res.price) ? res.price.toLocaleString('en-US',{maximumFractionDigits:0}) : '—'} ${Number.isFinite(res.change) ? getSign(res.change) + Math.round(res.change).toLocaleString() : '—'} (${Number.isFinite(res.changePercent) ? getSign(res.changePercent) + res.changePercent.toFixed(2) : '—'}%)${volTxt}${isOffline ? ' (離線)' : ''}`;
     headVal.className = `val idx-head-val ${getColorCls(res.change)}`;
   }
 }
