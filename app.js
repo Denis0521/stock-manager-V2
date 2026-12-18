@@ -613,16 +613,33 @@ const MARKET_HOURS = {
   'TSM': ['America/New_York', 570, 960], 'SKHY': ['America/New_York', 570, 960],
   'MU': ['America/New_York', 570, 960], 'NVDA': ['America/New_York', 570, 960],
   '^N225': ['Asia/Tokyo', 540, 930], '^KS11': ['Asia/Seoul', 540, 930],
-  '^TWII': ['Asia/Taipei', 540, 810]
+  '^TWII': ['Asia/Taipei', 540, 810], '^HSI': ['Asia/Hong_Kong', 570, 960],
+  '^NSEI': ['Asia/Kolkata', 555, 930], '^BSESN': ['Asia/Kolkata', 555, 930],
+  '^FTSE': ['Europe/London', 480, 990], '^GDAXI': ['Europe/Berlin', 540, 1050],
+  '^FCHI': ['Europe/Paris', 540, 1050], '^AXJO': ['Australia/Sydney', 600, 960],
+  '^STI': ['Asia/Singapore', 540, 1020]
 };
+/* 自訂指數自動辨識市場：依代號後綴判斷（.TW 台股、.T 日股、.KS 韓股、.HK 港股、
+   .SS/.SZ 陸股、=F 期貨近24小時），無後綴的英文代號視為美股；未知 ^ 指數不著色 */
+function inferMarketHours(sym) {
+  if (MARKET_HOURS[sym]) return MARKET_HOURS[sym];
+  if (/\.(TW|TWO)$/i.test(sym)) return ['Asia/Taipei', 540, 810];
+  if (/\.T$/i.test(sym)) return ['Asia/Tokyo', 540, 930];
+  if (/\.(KS|KQ)$/i.test(sym)) return ['Asia/Seoul', 540, 930];
+  if (/\.HK$/i.test(sym)) return ['Asia/Hong_Kong', 570, 960];
+  if (/\.(SS|SZ)$/i.test(sym)) return ['Asia/Shanghai', 570, 900];
+  if (/=F$/i.test(sym)) return ['America/New_York', 570, 960];
+  if (/^[A-Za-z][A-Za-z0-9.-]*$/.test(sym)) return ['America/New_York', 570, 960];
+  return null;
+}
 function marketOpen(sym) {
-  const m = MARKET_HOURS[sym]; if (!m) return null;
+  const m = inferMarketHours(sym); if (!m) return null;
   try {
     const p = {};
     for (const part of new Intl.DateTimeFormat('en-US', { timeZone: m[0], weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date())) p[part.type] = part.value;
     const mins = (parseInt(p.hour) % 24) * 60 + parseInt(p.minute);
     let open;
-    if (sym === 'ES=F' || sym === 'NQ=F') {
+    if (/=F$/i.test(sym)) {
       // 美股期貨 Globex：週日 18:00 ET 開盤、週五 17:00 ET 收盤，週一至週四每天 17:00-18:00 ET 短暫休市
       if (p.weekday === 'Sat') open = false;
       else if (p.weekday === 'Sun') open = mins >= 1080;
