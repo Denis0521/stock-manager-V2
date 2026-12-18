@@ -632,23 +632,50 @@ function inferMarketHours(sym) {
   if (/^[A-Za-z][A-Za-z0-9.-]*$/.test(sym)) return ['America/New_York', 570, 960];
   return null;
 }
+/* 近期假日例外（交易所當地日期）：全日休市與提前收盤；午休維持黃框不特別處理 */
+const MARKET_HOLIDAYS = {
+  'Asia/Taipei': ['2026-12-25', '2027-01-01'],
+  'Asia/Seoul': ['2026-12-25', '2026-12-31', '2027-01-01'],
+  'Asia/Tokyo': ['2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'],
+  'America/New_York': ['2026-12-25', '2027-01-01'],
+  'Asia/Hong_Kong': ['2026-12-25', '2026-12-26', '2027-01-01'],
+  'Asia/Shanghai': ['2027-01-01'],
+  'Europe/London': ['2026-12-25', '2026-12-28', '2027-01-01'],
+  'Europe/Berlin': ['2026-12-24', '2026-12-25', '2026-12-31', '2027-01-01'],
+  'Europe/Paris': ['2026-12-25', '2027-01-01'],
+  'Australia/Sydney': ['2026-12-25', '2026-12-28', '2027-01-01'],
+  'Asia/Singapore': ['2026-12-25', '2027-01-01'],
+  'Asia/Kolkata': ['2026-12-25']
+};
+const MARKET_EARLY_CLOSE = { // 提前收盤（交易所當地分鐘數）
+  'America/New_York': { '2026-12-24': 780 },
+  'Asia/Hong_Kong': { '2026-12-24': 720, '2026-12-31': 720 },
+  'Europe/London': { '2026-12-24': 750, '2026-12-31': 750 },
+  'Australia/Sydney': { '2026-12-24': 840, '2026-12-31': 840 }
+};
 function marketOpen(sym) {
   const m = inferMarketHours(sym); if (!m) return null;
   try {
     const p = {};
-    for (const part of new Intl.DateTimeFormat('en-US', { timeZone: m[0], weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date())) p[part.type] = part.value;
+    for (const part of new Intl.DateTimeFormat('en-US', { timeZone: m[0], weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date())) p[part.type] = part.value;
     const mins = (parseInt(p.hour) % 24) * 60 + parseInt(p.minute);
-    let open;
+    const dateStr = `${p.year}-${p.month}-${p.day}`;
     if (/=F$/i.test(sym)) {
       // 美股期貨 Globex：週日 18:00 ET 開盤、週五 17:00 ET 收盤，週一至週四每天 17:00-18:00 ET 短暫休市
-      if (p.weekday === 'Sat') open = false;
-      else if (p.weekday === 'Sun') open = mins >= 1080;
-      else if (p.weekday === 'Fri') open = mins < 1020;
-      else open = !(mins >= 1020 && mins < 1080);
-    } else {
-      open = !['Sat', 'Sun'].includes(p.weekday) && mins >= m[1] && mins < m[2];
+      // 假日：12/24 13:15 ET 提前收、12/25 全日休市（12/27 週日晚間重開）；12/31 13:15 提前收、1/1 休市
+      if (dateStr === '2026-12-25' || dateStr === '2027-01-01') return false;
+      if ((dateStr === '2026-12-24' || dateStr === '2026-12-31') && mins >= 795) return false;
+      if (p.weekday === 'Sat') return false;
+      if (p.weekday === 'Sun') return mins >= 1080;
+      if (p.weekday === 'Fri') return mins < 1020;
+      return !(mins >= 1020 && mins < 1080);
     }
-    return open;
+    if ((MARKET_HOLIDAYS[m[0]] || []).includes(dateStr)) return false;
+    let openMin = m[1], closeMin = m[2];
+    if (m[0] === 'Asia/Seoul' && dateStr === '2027-01-04') openMin = 600; // 韓國開年延後 10:00 開盤
+    const early = (MARKET_EARLY_CLOSE[m[0]] || {})[dateStr];
+    if (early) closeMin = Math.min(closeMin, early);
+    return !['Sat', 'Sun'].includes(p.weekday) && mins >= openMin && mins < closeMin;
   } catch (e) { return null; }
 }
 
