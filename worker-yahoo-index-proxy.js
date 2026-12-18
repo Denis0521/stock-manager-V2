@@ -1,4 +1,4 @@
-// 股票庫存 PWA 代理 Worker v12
+// 股票庫存 PWA 代理 Worker v12.2
 // v12 重點：/indices 平行抓取＋上限、TX/MTX 棄用(410)、近期整市場檔短 TTL 防快取毒化、
 // /hist /div 依交易所時區、/fund 上櫃 EPS/注意/處置、/chips 上櫃先判市場＋marginDate、
 // MoneyDJ 身分驗證與金額防呆、錯誤回應不快取、未知路徑 404、參數長度上限。
@@ -25,7 +25,7 @@ export default {
     if (url.search.length > 2048) return jsonResponse({ error: 'query_too_long' }, 414);
 
     if (path === '/health') {
-      return jsonResponse({ status: 'ok', version: 'v12', timestamp: Date.now() }, 200, { 'Cache-Control': 'no-store' });
+      return jsonResponse({ status: 'ok', version: 'v12.2', timestamp: Date.now() }, 200, { 'Cache-Control': 'no-store' });
     }
 
     if (path === '/indices') {
@@ -122,7 +122,28 @@ export default {
           }
         });
         if (!rows.length) return jsonResponse({ error: 'not_found' }, 404);
-        return jsonResponse({ symbol, suffix: sfx, tf, timezone: meta.exchangeTimezoneName || null, count: rows.length, rows },
+        // 日韓指數盤中 Yahoo 日 K 會缺「前一交易日」那根（從前天直接跳今天），
+        // 造成 K 線跳空、指標少算一天。偵測：最後一根是交易所今天、且真實昨收
+        // （fullday 反推優先）與倒數第二根收盤不一致 → 用昨收補一根平棒（量 0，
+        // 開高低為近似值，收盤正確）。昨根存在時兩值一致，不補；週末/假日同理。
+        let filledPrevBar = false;
+        if (tf === 'D' && rows.length >= 2 && meta.regularMarketTime) {
+          const todayStr = fmtDate(meta.regularMarketTime);
+          const price = validPrice(meta.regularMarketPrice) ?? rows[rows.length - 1][4];
+          const prevClose = pickPrevClose(prevCandidates(res, meta, price));
+          const secondLast = rows[rows.length - 2];
+          if (rows[rows.length - 1][0] === todayStr && prevClose
+              && Math.abs(secondLast[4] - prevClose) > 0.02 && secondLast[0] < todayStr) {
+            const d = new Date(todayStr + 'T00:00:00Z');
+            do { d.setUTCDate(d.getUTCDate() - 1); } while (d.getUTCDay() === 0 || d.getUTCDay() === 6);
+            const fillDate = d.toISOString().slice(0, 10);
+            if (fillDate > secondLast[0]) {
+              rows.splice(rows.length - 1, 0, [fillDate, prevClose, prevClose, prevClose, prevClose, 0]);
+              filledPrevBar = true;
+            }
+          }
+        }
+        return jsonResponse({ symbol, suffix: sfx, tf, timezone: meta.exchangeTimezoneName || null, count: rows.length, filledPrevBar, rows },
           200, { 'Cache-Control': 'public, max-age=300' });
       } catch (err) {
         return jsonResponse({ error: err.message }, 500);
@@ -353,7 +374,7 @@ export default {
 
     if (path === '/') {
       return jsonResponse({
-        message: 'Yahoo + TWSE/TPEx Proxy Worker v12',
+        message: 'Yahoo + TWSE/TPEx Proxy Worker v12.2',
         endpoints: {
           '/indices?symbols=^DJI,^IXIC,^N225': 'Get indices (max 30, TX/MTX deprecated 410)',
           '/hist?symbol=0050&tf=D|W|M': 'Stock / index history candles (exchange timezone dates)',
