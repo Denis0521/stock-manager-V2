@@ -122,7 +122,7 @@ function cleanupOldKeys() {
 }
 
 const STOCK_DICT = {'0050':'元大台灣50','0056':'元大高股息','00878':'國泰永續高股息','00929':'復華台灣科技優息','00919':'群益台灣精選高息','00713':'元大台灣高息低波','006208':'富邦台50','00940':'元大台灣價值高息','00939':'統一台灣高息動能','00679B':'元大美債20年','00687B':'國泰20年美債','00937B':'群益ESG投等債20+','00720B':'元大投資級公司債','00881':'國泰台灣5G+','00891':'中信關鍵半導體','00830':'國泰費城半導體','00715L':'期街口布蘭特正2','00632R':'元大台灣50反1','00915':'凱基優選高股息30','00900':'富邦特選高股息30','2330':'台積電','2317':'鴻海','2454':'聯發科','2308':'台達電','2382':'廣達','2881':'富邦金','2882':'國泰金'};
-const DEFAULT_INDICES = [{symbol:'ES=F',name:'🇺🇸 標普500期貨'},{symbol:'NQ=F',name:'🇺🇸 那斯達克期貨'},{symbol:'^DJI',name:'🇺🇸 道瓊工業指數'},{symbol:'^IXIC',name:'🇺🇸 那斯達克指數'},{symbol:'^GSPC',name:'🇺🇸 標普500指數'},{symbol:'^SOX',name:'🇺🇸 費城半導體指數'},{symbol:'TSM',name:'🇹🇼 台積電 ADR'},{symbol:'SKHY',name:'🇰🇷 海力士 ADR'},{symbol:'MU',name:'🇺🇸 美光'},{symbol:'NVDA',name:'🇺🇸 輝達'},{symbol:'^N225',name:'🇯🇵 日經225指數'},{symbol:'^KS11',name:'🇰🇷 韓國綜合指數'}];
+const DEFAULT_INDICES = [{symbol:'ES=F',name:'🇺🇸 標普500期貨'},{symbol:'NQ=F',name:'🇺🇸 那斯達克期貨'},{symbol:'^N225',name:'🇯🇵 日經225指數'},{symbol:'^KS11',name:'🇰🇷 韓國綜合指數'},{symbol:'^DJI',name:'🇺🇸 道瓊工業指數'},{symbol:'^IXIC',name:'🇺🇸 那斯達克指數'},{symbol:'^SOX',name:'🇺🇸 費城半導體指數'},{symbol:'^GSPC',name:'🇺🇸 標普500指數'},{symbol:'TSM',name:'🇹🇼 台積電 ADR'},{symbol:'NVDA',name:'🇺🇸 輝達'},{symbol:'SKHY',name:'🇰🇷 海力士 ADR'},{symbol:'MU',name:'🇺🇸 美光'}];
 const PROXY_LIST = ['https://api.allorigins.win/raw?url=', 'https://corsproxy.io/?', 'https://api.codetabs.com/v1/proxy?quest=', 'https://thingproxy.freeboard.io/fetch/'];
 const API_TIMEOUT = 5000;
 const CF_WORKER_URL = 'https://yahoo-index-proxy.denis0521.workers.dev';
@@ -605,10 +605,31 @@ async function fetchHistoryData(sym) {
   return res;
 }
 
+/* 市場時段圖示：☀️ 日盤交易中／🌙 夜間休市（美股期貨夜間仍交易，🌙 表示非美股日盤時段） */
+const MARKET_HOURS = {
+  'ES=F': ['America/New_York', 570, 960], 'NQ=F': ['America/New_York', 570, 960],
+  '^DJI': ['America/New_York', 570, 960], '^IXIC': ['America/New_York', 570, 960],
+  '^GSPC': ['America/New_York', 570, 960], '^SOX': ['America/New_York', 570, 960],
+  'TSM': ['America/New_York', 570, 960], 'SKHY': ['America/New_York', 570, 960],
+  'MU': ['America/New_York', 570, 960], 'NVDA': ['America/New_York', 570, 960],
+  '^N225': ['Asia/Tokyo', 540, 930], '^KS11': ['Asia/Seoul', 540, 930],
+  '^TWII': ['Asia/Taipei', 540, 810]
+};
+function marketSessionIcon(sym) {
+  const m = MARKET_HOURS[sym]; if (!m) return '';
+  try {
+    const p = {};
+    for (const part of new Intl.DateTimeFormat('en-US', { timeZone: m[0], weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date())) p[part.type] = part.value;
+    const mins = (parseInt(p.hour) % 24) * 60 + parseInt(p.minute);
+    const open = !['Sat', 'Sun'].includes(p.weekday) && mins >= m[1] && mins < m[2];
+    return open ? ' ☀️' : ' 🌙';
+  } catch (e) { return ''; }
+}
+
 function updateTwiiDOM(res, isOffline = false) {
   if(!res) return;
   const titleBox = $('idxTitle');
-  if(titleBox) titleBox.innerHTML = `🇹🇼 臺灣加權指數${isOffline ? '<span style="color:var(--t-muted); font-size:12px; margin-left:6px; opacity:0.8;">(離線)</span>' : ''}`;
+  if(titleBox) titleBox.innerHTML = `🇹🇼 臺灣加權指數${marketSessionIcon('^TWII')}${isOffline ? '<span style="color:var(--t-muted); font-size:12px; margin-left:6px; opacity:0.8;">(離線)</span>' : ''}`;
   
   const els = { p: $('idxPrice'), c: $('idxChange'), pct: $('idxPct'), v: $('idxVolume'), s: $('idxSource') };
   if(els.p) els.p.textContent = Number.isFinite(res.price) ? res.price.toLocaleString('en-US',{maximumFractionDigits:0}) : '—';
@@ -635,10 +656,10 @@ function updateTwiiDOM(res, isOffline = false) {
 /* 臺灣指數期貨（近月）：資料來自自己的 Worker，含日盤與夜盤 */
 function updateFutDOM(d, isOffline = false) {
   const f = d && d.near; if (!f || f.price == null) return;
-  const sess = d.session === 'night' ? '夜盤' : d.session === 'day' ? '日盤' : '';
+  const sess = d.session === 'night' ? ' 🌙' : d.session === 'day' ? ' ☀️' : '';
   const tag = isOffline ? '(離線)' : sess;
   const titleBox = $('futTitle');
-  if (titleBox) titleBox.innerHTML = `🇹🇼 臺灣指數期貨${tag ? `<span style="color:var(--t-muted); font-size:12px; margin-left:6px; opacity:0.8;">${tag}</span>` : ''}`;
+  if (titleBox) titleBox.innerHTML = `🇹🇼 臺灣指數期貨${isOffline ? '<span style="color:var(--t-muted); font-size:12px; margin-left:6px; opacity:0.8;">(離線)</span>' : sess}`;
   const els = { p: $('futPrice'), c: $('futChange'), pct: $('futPct'), v: $('futVolume'), s: $('futSource') };
   if (els.p) els.p.textContent = f.price.toLocaleString('en-US', { maximumFractionDigits: 0 });
   if (els.v) els.v.textContent = f.volume > 0 ? `(${f.volume.toLocaleString()} 口)` : '(—)';
@@ -823,7 +844,7 @@ function renderGlobalIndices(indices, isOffline = false) {
     const name = matched ? matched.name : item.name;
     const cls = getColorCls(item.pct);
     return `<div class="idx-card-box draggable-card" draggable="true" data-symbol="${escapeHTML(item.symbol)}">
-      <div class="idx-box-name">${escapeHTML(name)}${isOffline ? '<span style="color:var(--t-muted);font-size:12px;margin-left:6px;opacity:0.8;">(離線)</span>' : ''}</div>
+      <div class="idx-box-name">${escapeHTML(name)}${marketSessionIcon(item.symbol)}${isOffline ? '<span style="color:var(--t-muted);font-size:12px;margin-left:6px;opacity:0.8;">(離線)</span>' : ''}</div>
       <div class="idx-data-row">
         <div class="idx-box-price-wrap"><span class="idx-box-price">${item.price.toLocaleString('en-US', {maximumFractionDigits:2})}</span></div>
       </div>
