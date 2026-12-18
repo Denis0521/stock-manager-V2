@@ -605,7 +605,7 @@ async function fetchHistoryData(sym) {
   return res;
 }
 
-/* 市場燈號：綠燈交易中／紅燈休市（美股期貨近 24 小時交易，交易中即綠燈） */
+/* 市場燈號：黃燈交易中／灰燈休市（不用紅綠，避免與漲跌色混淆；美股期貨交易中即黃燈） */
 const MARKET_HOURS = {
   'ES=F': ['America/New_York', 570, 960], 'NQ=F': ['America/New_York', 570, 960],
   '^DJI': ['America/New_York', 570, 960], '^IXIC': ['America/New_York', 570, 960],
@@ -631,7 +631,7 @@ function marketSessionIcon(sym) {
     } else {
       open = !['Sat', 'Sun'].includes(p.weekday) && mins >= m[1] && mins < m[2];
     }
-    return open ? ' <span style="color:#22C55E; font-size:11px; vertical-align:2px;">●</span>' : ' <span style="color:#EF4444; font-size:11px; vertical-align:2px;">●</span>';
+    return open ? ' <span style="color:#F59E0B; font-size:11px; vertical-align:2px;">●</span>' : ' <span style="color:#9CA3AF; font-size:11px; vertical-align:2px;">●</span>';
   } catch (e) { return ''; }
 }
 
@@ -665,7 +665,7 @@ function updateTwiiDOM(res, isOffline = false) {
 /* 臺灣指數期貨（近月）：資料來自自己的 Worker，含日盤與夜盤 */
 function updateFutDOM(d, isOffline = false) {
   const f = d && d.near; if (!f || f.price == null) return;
-  const sess = (d.session === 'night' || d.session === 'day') ? ' <span style="color:#22C55E; font-size:11px; vertical-align:2px;">●</span>' : ' <span style="color:#EF4444; font-size:11px; vertical-align:2px;">●</span>';
+  const sess = (d.session === 'night' || d.session === 'day') ? ' <span style="color:#F59E0B; font-size:11px; vertical-align:2px;">●</span>' : ' <span style="color:#9CA3AF; font-size:11px; vertical-align:2px;">●</span>';
   const tag = isOffline ? '(離線)' : sess;
   const titleBox = $('futTitle');
   if (titleBox) titleBox.innerHTML = `🇹🇼 臺灣指數期貨${isOffline ? '<span style="color:var(--t-muted); font-size:12px; margin-left:6px; opacity:0.8;">(離線)</span>' : sess}`;
