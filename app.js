@@ -619,8 +619,10 @@ function updateTwiiDOM(res, isOffline = false) {
   const headVal = $('idxHeadVal');
   if (headVal) {
     const volTxt = res.volume > 0 ? ` 量 ${Math.round(res.volume / 100000000).toLocaleString()}億` : '';
-    headVal.textContent = `${Number.isFinite(res.price) ? res.price.toLocaleString('en-US',{maximumFractionDigits:0}) : '—'} ${Number.isFinite(res.change) ? getSign(res.change) + Math.round(res.change).toLocaleString() : '—'} (${Number.isFinite(res.changePercent) ? getSign(res.changePercent) + res.changePercent.toFixed(2) : '—'}%)${volTxt}${isOffline ? ' (離線)' : ''}`;
-    headVal.className = `val idx-head-val ${getColorCls(res.change)}`;
+    const priceTxt = Number.isFinite(res.price) ? res.price.toLocaleString('en-US',{maximumFractionDigits:0}) : '—';
+    const chgTxt = `${Number.isFinite(res.change) ? getSign(res.change) + Math.round(res.change).toLocaleString() : '—'} (${Number.isFinite(res.changePercent) ? getSign(res.changePercent) + res.changePercent.toFixed(2) : '—'}%)`;
+    headVal.innerHTML = `<span style="color:var(--t-main)">${priceTxt}${volTxt}</span> <span class="${getColorCls(res.change)}">${chgTxt}</span>${isOffline ? ' <span style="color:var(--t-muted); font-size:12px;">(離線)</span>' : ''}`;
+    headVal.className = 'val idx-head-val';
   }
 }
 
