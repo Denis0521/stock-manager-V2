@@ -28,14 +28,14 @@
 <style>:root{--status-bg:#D3D9E0;}</style>
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png" type="image/png">
-<script>const APP_VER = 'V8.17.1-news';</script>
+<script>const APP_VER = 'V8.17.2-news';</script>
 <link rel="preconnect" href="https://finance-news-api.denis0521.workers.dev" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400..900&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=V8.17.1-news">
+<link rel="stylesheet" href="style.css?v=V8.17.2-news">
 <link rel="manifest" href="manifest.json">
 </head>
 <body>
@@ -320,7 +320,7 @@
       <ul>
         <li><strong>多群組管理：</strong>進階設定中最多可開啟 5 個獨立分頁（雙擊標籤可自訂名稱），方便將「存股」、「短線」分開管理。</li>
         <li><strong>指數板塊：</strong>預設為下拉選單，點「▼ 下拉選單」展開各指數區塊，再點「▲ 收起選單」收合；也可在進階設定切換為原先的橫列滑動顯示。點任一指數可看 K 線，國外指數可長按拖曳排序（手機/滑鼠皆可），預設國外指數可在設定中自行刪除。</li>
-        <li><strong>即時新聞：</strong>首頁上方跑馬燈會即時抓取財經新聞，可於設定中關閉以節省畫面空間。點跑馬燈上任一則新聞，會開啟新聞列表並標亮那一則，點標題即可看原文。</li>
+        <li><strong>即時新聞：</strong>首頁上方跑馬燈會即時抓取財經新聞，可於設定中關閉以節省畫面空間。點跑馬燈上任一則新聞，會開啟新聞列表並標亮那一則，點標題即可看原文；列表左上方選單可切換 TaiPress 全部新聞來源，主頁跑馬燈仍是財經新聞。</li>
       </ul>
       <h3>三、🔑 Fugle API 雙引擎設定原則</h3>
       <ul>
@@ -341,13 +341,13 @@
     <button type="button" class="btn-close-icon" onclick="closeNewsList()" aria-label="關閉新聞列表">✕</button>
     <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
       <select id="newsSourceSelect" aria-label="新聞來源" onchange="onNewsSourceChange(this.value)" style="font-size:16px; font-weight:700; padding:8px 10px; border-radius:10px; border:1px solid var(--border-light); background:var(--bg-card); color:var(--t-main); max-width:55%;"></select>
-      <h2 style="margin:0; font-size:18px;">📰 財經新聞</h2>
+      <h2 id="newsListTitle" style="margin:0; font-size:18px;">📰 財經新聞</h2>
     </div>
     <div id="newsListMeta" style="text-align:center; color:var(--t-muted); font-size:13px; margin-bottom:10px;"></div>
     <div id="newsListBody" style="overflow-y:auto; text-align:left; padding-bottom:12px;"></div>
   </div>
 </div>
 
-<script src="app.js?v=V8.17.1-news"></script>
+<script src="app.js?v=V8.17.2-news"></script>
 </body>
 </html>

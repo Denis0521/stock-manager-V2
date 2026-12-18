@@ -1435,48 +1435,73 @@ function newsTimeText(i) {
   const p = n => String(n).padStart(2, '0');
   return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
-let newsFilterSource = ''; // '' = 全部來源
+/* 新聞列表來源：第一項「財經新聞」= 主頁跑馬燈同一份；其餘為 TaiPress 全部 31 個來源，
+   切換時經 Worker /news 抓取（RSS 優先、Google 新聞備援），前端快取 10 分鐘 */
+const TAIPRESS_SOURCES = [["nownews", "NOWnews"], ["yahoo", "Yahoo 新聞"], ["ettoday", "ETtoday"], ["tvbs", "TVBS"], ["cnyes", "鉅亨網"], ["ebc", "東森新聞"], ["udn", "聯合新聞網"], ["chinatimes", "中時新聞網"], ["ltn", "自由時報"], ["setn", "三立新聞"], ["ftv", "民視新聞"], ["pts", "公視新聞"], ["money", "經濟日報"], ["ctee", "工商時報"], ["yahoostock", "Yahoo 股市"], ["cna", "中央社"], ["mirror", "鏡新聞"], ["storm", "風傳媒"], ["newtalk", "新頭殼"], ["twreporter", "報導者"], ["upmedia", "上報"], ["technews", "科技新報"], ["ithome", "iThome"], ["bnext", "數位時代"], ["pansci", "泛科學"], ["inside", "INSIDE"], ["techbang", "T客邦"], ["koc", "電腦王阿達"], ["businesstoday", "今周刊"], ["foodnext", "食力"], ["gvm", "遠見"]];
+let newsMode = 'finance'; // 'finance' 或 TaiPress 來源 id
 let newsFocusIdx = -1;
-function newsSources() {
-  const counts = new Map();
-  newsItems.forEach(i => { const src = i.source || '其他'; counts.set(src, (counts.get(src) || 0) + 1); });
-  return [...counts.entries()];
+const tpNewsCache = new Map(); // id -> { t, items }
+function newsRowHTML(i, hl, idx) {
+  const href = /^https?:\/\//i.test(i.link || '') ? escapeHTML(i.link) : '#';
+  const meta = [i.source || '', newsTimeText(i)].filter(Boolean).join('　');
+  return `<a href="${href}" target="_blank" rel="noopener noreferrer" data-news-row="${idx}" style="display:block; padding:14px 12px; border-bottom:1px solid var(--border-light); text-decoration:none; color:var(--t-main); ${hl ? 'background:rgba(211,47,47,.10); border-left:4px solid var(--accent);' : 'border-left:4px solid transparent;'}">
+    <div style="font-size:17px; font-weight:${hl ? '800' : '600'}; line-height:1.5;">${escapeHTML(i.title)}</div>
+    ${meta ? `<div style="font-size:13px; color:var(--t-muted); margin-top:4px;">${escapeHTML(meta)}</div>` : ''}
+  </a>`;
+}
+function renderNewsSelect() {
+  const sel = $('newsSourceSelect');
+  if (!sel) return;
+  sel.innerHTML = '<option value="finance">財經新聞</option>' +
+    TAIPRESS_SOURCES.map(([id, name]) => `<option value="${id}">${escapeHTML(name)}</option>`).join('');
+  sel.value = newsMode;
+  const title = $('newsListTitle');
+  if (title) title.textContent = '📰 ' + (newsMode === 'finance' ? '財經新聞'
+    : (TAIPRESS_SOURCES.find(([id]) => id === newsMode) || [])[1] || '新聞');
 }
 function renderNewsList() {
-  const body = $('newsListBody');
-  const sel = $('newsSourceSelect');
-  if (sel) {
-    const sources = newsSources();
-    if (newsFilterSource && !sources.some(([src]) => src === newsFilterSource)) newsFilterSource = '';
-    sel.innerHTML = `<option value="">全部（${newsItems.length}）</option>` +
-      sources.map(([src, n]) => `<option value="${escapeHTML(src)}">${escapeHTML(src)}（${n}）</option>`).join('');
-    sel.value = newsFilterSource;
-  }
-  const shown = newsItems.map((i, idx) => [i, idx]).filter(([i]) => !newsFilterSource || (i.source || '其他') === newsFilterSource);
-  body.innerHTML = shown.map(([i, idx]) => {
-    const href = /^https?:\/\//i.test(i.link || '') ? escapeHTML(i.link) : '#';
-    const meta = [i.source || '', newsTimeText(i)].filter(Boolean).join('　');
-    const hl = idx === newsFocusIdx;
-    return `<a href="${href}" target="_blank" rel="noopener noreferrer" data-news-row="${idx}" style="display:block; padding:14px 12px; border-bottom:1px solid var(--border-light); text-decoration:none; color:var(--t-main); ${hl ? 'background:rgba(211,47,47,.10); border-left:4px solid var(--accent);' : 'border-left:4px solid transparent;'}">
-      <div style="font-size:17px; font-weight:${hl ? '800' : '600'}; line-height:1.5;">${escapeHTML(i.title)}</div>
-      ${meta ? `<div style="font-size:13px; color:var(--t-muted); margin-top:4px;">${escapeHTML(meta)}</div>` : ''}
-    </a>`;
-  }).join('') || '<div style="padding:24px 12px; text-align:center; color:var(--t-muted);">這個來源目前沒有新聞</div>';
-  $('newsListMeta').textContent = `共 ${shown.length} 則，點標題看原文`;
-  return shown;
+  renderNewsSelect();
+  $('newsListMeta').textContent = '點標題看原文';
+  $('newsListBody').innerHTML = newsItems.map((i, idx) => newsRowHTML(i, idx === newsFocusIdx, idx)).join('')
+    || '<div style="padding:24px 12px; text-align:center; color:var(--t-muted);">目前沒有新聞</div>';
 }
-function onNewsSourceChange(src) {
-  newsFilterSource = src || '';
-  renderNewsList();
+async function onNewsSourceChange(mode) {
+  newsMode = mode || 'finance';
   const body = $('newsListBody');
-  if (body) body.scrollTop = 0;
   const modal = $('newsListOverlay').querySelector('.modal');
+  if (body) body.scrollTop = 0;
   if (modal) modal.scrollTop = 0;
+  if (newsMode === 'finance') { renderNewsList(); return; }
+  renderNewsSelect();
+  const id = newsMode;
+  const cached = tpNewsCache.get(id);
+  if (cached && Date.now() - cached.t < 600000) {
+    $('newsListMeta').textContent = '點標題看原文';
+    body.innerHTML = cached.items.map((i, idx) => newsRowHTML(i, false, idx)).join('');
+    return;
+  }
+  $('newsListMeta').textContent = '載入中…';
+  body.innerHTML = '<div style="padding:24px 12px; text-align:center; color:var(--t-muted);">正在抓取新聞，請稍候…</div>';
+  try {
+    const res = await fetch(CF_WORKER_URL + '/news?source=' + encodeURIComponent(id));
+    if (!res.ok) throw new Error('http ' + res.status);
+    const data = await res.json();
+    const items = (data.items || []).filter(i => i && i.title);
+    if (!items.length) throw new Error('empty');
+    tpNewsCache.set(id, { t: Date.now(), items });
+    if (newsMode !== id) return; // 已切到別的來源，不覆蓋
+    $('newsListMeta').textContent = '點標題看原文';
+    body.innerHTML = items.map((i, idx) => newsRowHTML(i, false, idx)).join('');
+  } catch (e) {
+    if (newsMode !== id) return;
+    $('newsListMeta').textContent = '';
+    body.innerHTML = '<div style="padding:24px 12px; text-align:center; color:var(--t-muted); line-height:1.8;">這個來源暫時抓不到新聞<br>請稍後再選一次，或換其他來源</div>';
+  }
 }
 function openNewsList(focusIdx) {
   if (!newsItems.length) return;
   newsFocusIdx = focusIdx;
-  newsFilterSource = ''; // 每次從跑馬燈打開先看全部，標亮定位才不會被過濾掉
+  newsMode = 'finance'; // 每次從跑馬燈打開先看財經新聞，標亮定位才不會被過濾掉
   renderNewsList();
   $('newsListOverlay').classList.add('show');
   const ticker = $('js-ticker');
