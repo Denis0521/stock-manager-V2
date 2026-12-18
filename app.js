@@ -618,7 +618,7 @@ function updateTwiiDOM(res, isOffline = false) {
   if(els.s) els.s.textContent = `via ${res.source} ${isOffline ? '(快取)' : new Date().toLocaleTimeString('zh-TW',{hour12:false, hour:'2-digit',minute:'2-digit'})}`;
   const headVal = $('idxHeadVal');
   if (headVal) {
-    const volTxt = res.volume > 0 ? ` 量 ${Math.round(res.volume / 100000000).toLocaleString()}億` : '';
+    const volTxt = res.volume > 0 ? ` (${Math.round(res.volume / 100000000).toLocaleString()}億)` : '';
     const priceTxt = Number.isFinite(res.price) ? res.price.toLocaleString('en-US',{maximumFractionDigits:0}) : '—';
     const chgTxt = `${Number.isFinite(res.change) ? getSign(res.change) + Math.round(res.change).toLocaleString() : '—'} (${Number.isFinite(res.changePercent) ? getSign(res.changePercent) + res.changePercent.toFixed(2) : '—'}%)`;
     headVal.innerHTML = `<span style="color:var(--t-main)">${priceTxt}${volTxt}</span> <span class="${getColorCls(res.change)}">${chgTxt}</span>${isOffline ? ' <span style="color:var(--t-muted); font-size:12px;">(離線)</span>' : ''}`;
