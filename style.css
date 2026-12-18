@@ -187,8 +187,8 @@ button:not(.btn-theme):not(.btn-adv):not(.btn-add-hdr):not(.btn-glass-circle):ac
 .idx-mode-row .idx-divider, .idx-mode-row .idx-collapse-btn { display: none; }
 .idx-mode-row .idx-grid { display: flex; gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
 .idx-mode-row .idx-grid::-webkit-scrollbar { height: 0; }
-.idx-mode-row .idx-card-box { flex: 0 0 auto; min-width: 180px; padding: 6px 12px; scroll-snap-align: start; border: none; border-right: 1px solid var(--border-light); border-radius: 0; background: transparent; }
-.idx-mode-row .idx-card-box:last-child { border-right: none; }
+.idx-mode-row .idx-card-box { flex: 0 0 auto; min-width: 180px; padding: 6px 12px; scroll-snap-align: start; border: none !important; border-right: 1px solid var(--border-light) !important; border-radius: 0; background: transparent; }
+.idx-mode-row .idx-card-box:last-child { border-right: none !important; }
 .idx-mode-row .idx-box-name { font-size: 17px; }
 .idx-mode-row .idx-box-change-row { font-size: 16px; }
 .idx-mode-row .idx-box-vol { font-size: 15px; }
