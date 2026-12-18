@@ -122,7 +122,7 @@ function cleanupOldKeys() {
 }
 
 const STOCK_DICT = {'0050':'元大台灣50','0056':'元大高股息','00878':'國泰永續高股息','00929':'復華台灣科技優息','00919':'群益台灣精選高息','00713':'元大台灣高息低波','006208':'富邦台50','00940':'元大台灣價值高息','00939':'統一台灣高息動能','00679B':'元大美債20年','00687B':'國泰20年美債','00937B':'群益ESG投等債20+','00720B':'元大投資級公司債','00881':'國泰台灣5G+','00891':'中信關鍵半導體','00830':'國泰費城半導體','00715L':'期街口布蘭特正2','00632R':'元大台灣50反1','00915':'凱基優選高股息30','00900':'富邦特選高股息30','2330':'台積電','2317':'鴻海','2454':'聯發科','2308':'台達電','2382':'廣達','2881':'富邦金','2882':'國泰金'};
-const DEFAULT_INDICES = [{symbol:'^DJI',name:'🇺🇸 道瓊工業指數'},{symbol:'^IXIC',name:'🇺🇸 那斯達克指數'},{symbol:'^GSPC',name:'🇺🇸 標普500指數'},{symbol:'^SOX',name:'🇺🇸 費城半導體指數'},{symbol:'TSM',name:'🇹🇼 台積電 ADR'},{symbol:'SKHY',name:'🇰🇷 海力士 ADR'},{symbol:'MU',name:'🇺🇸 美光'},{symbol:'NVDA',name:'🇺🇸 輝達'},{symbol:'^N225',name:'🇯🇵 日經225指數'},{symbol:'^KS11',name:'🇰🇷 韓國綜合指數'}];
+const DEFAULT_INDICES = [{symbol:'ES=F',name:'🇺🇸 標普500期貨'},{symbol:'NQ=F',name:'🇺🇸 那斯達克期貨'},{symbol:'^DJI',name:'🇺🇸 道瓊工業指數'},{symbol:'^IXIC',name:'🇺🇸 那斯達克指數'},{symbol:'^GSPC',name:'🇺🇸 標普500指數'},{symbol:'^SOX',name:'🇺🇸 費城半導體指數'},{symbol:'TSM',name:'🇹🇼 台積電 ADR'},{symbol:'SKHY',name:'🇰🇷 海力士 ADR'},{symbol:'MU',name:'🇺🇸 美光'},{symbol:'NVDA',name:'🇺🇸 輝達'},{symbol:'^N225',name:'🇯🇵 日經225指數'},{symbol:'^KS11',name:'🇰🇷 韓國綜合指數'}];
 const PROXY_LIST = ['https://api.allorigins.win/raw?url=', 'https://corsproxy.io/?', 'https://api.codetabs.com/v1/proxy?quest=', 'https://thingproxy.freeboard.io/fetch/'];
 const API_TIMEOUT = 5000;
 const CF_WORKER_URL = 'https://yahoo-index-proxy.denis0521.workers.dev';
@@ -173,6 +173,12 @@ const getKeyRotator = () => {
 /* ========================================================= 🛠 初始化與生命週期 ========================================================= */
 function loadState(){
   availableIndices = sanitizeIndices(LS.get(LS.KEYS.FOREIGN_IDX, DEFAULT_INDICES));
+  // 美股期貨 ES/NQ：既有用戶清單一次性補到最前面（之後刪除不會再加回）
+  if (LS.getStr('tw_idx_futures_added_v1') !== '1') {
+    const futs = DEFAULT_INDICES.slice(0, 2).filter(f => !availableIndices.some(x => x.symbol === f.symbol));
+    if (futs.length) { availableIndices = [...futs.map(x => ({ ...x })), ...availableIndices]; LS.set(LS.KEYS.FOREIGN_IDX, availableIndices); }
+    LS.set('tw_idx_futures_added_v1', '1');
+  }
   fugleKey = LS.getStr(LS.KEYS.FK);
   secondFugleKey = LS.getStr(LS.KEYS.SFK);
   currentTab = parseInt(LS.getStr(LS.KEYS.CUR_TAB, '0'));
