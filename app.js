@@ -665,7 +665,14 @@ function restartHeartbeat() {
 }
 
 async function refreshTwii() {
-  const r = await fetchFugle('IX0001') || await fetchYahooQuote('^TWII');
+  let r = await fetchFugle('IX0001') || await fetchYahooQuote('^TWII');
+  if (!r) { // 無 Fugle Key 且公開代理全失敗時，改用自己的 Worker 抓加權，避免永遠 Loading
+    try {
+      const res = await fetch(`${CF_WORKER_URL}/indices?symbols=${encodeURIComponent('^TWII')}&_=${Date.now()}`, { signal: AbortSignal.timeout(API_TIMEOUT) });
+      const d = res.ok ? await res.json() : null, it = d && Array.isArray(d.indices) ? d.indices[0] : null;
+      if (it && Number.isFinite(it.price)) r = { price: it.price, change: it.change, changePercent: it.changePercent, volume: 0, source: 'Yahoo', name: '', date: twDateStr() };
+    } catch (e) {}
+  }
   if (r) { updateTwiiDOM(r); setIfChanged(LS.KEYS.CACHE_TWII, r); }
 }
 
