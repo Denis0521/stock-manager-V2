@@ -700,3 +700,5 @@ body.tech .modal { background: linear-gradient(160deg, color-mix(in srgb, var(--
 #listBody .srow.dragging { position: relative; z-index: 5; box-shadow: 0 6px 18px rgba(0,0,0,.28); outline: 2px solid var(--accent); outline-offset: -2px; transform: scale(1.01); transition: box-shadow .15s, transform .15s; }
 #listBody .srow.dragging, #listBody .srow.dragging > div:nth-child(1) { background: var(--bg-card) !important; }
 body.row-sorting, body.row-sorting * { -webkit-user-select: none; user-select: none; cursor: grabbing !important; }
+
+button:focus-visible, [tabindex]:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

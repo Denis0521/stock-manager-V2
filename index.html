@@ -19,7 +19,7 @@
   }
 })();
 </script>
-<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>股票庫存管理</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -28,14 +28,14 @@
 <style>:root{--status-bg:#D3D9E0;}</style>
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png" type="image/png">
-<script>const APP_VER = 'V8.12-idx-mode';</script>
+<script>const APP_VER = 'V8.13-fix';</script>
 <link rel="preconnect" href="https://finance-news-api.denis0521.workers.dev" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400..900&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=V8.13-fix">
 <link rel="manifest" href="manifest.json">
 </head>
 <body>
@@ -53,7 +53,7 @@
     <h1><span class="glass-bead">ཛཾ</span><span class="title-text">股票管理</span></h1>
     <div class="hdr-right">
       <button type="button" class="btn-add-hdr" onclick="openAddModal()">+新增</button>
-      <button type="button" class="btn-theme" onclick="toggleTheme()" id="themeBtn">🌙</button>
+      <button type="button" class="btn-theme" onclick="toggleTheme()" id="themeBtn" aria-label="切換主題">🌙</button>
       <button type="button" class="btn-adv" onclick="openModal()">進階</button>
     </div>
   </div>
@@ -118,7 +118,7 @@
 
 <div class="summary" id="summaryArea" style="display:none;">
   <div onclick="toggleSummary()" style="cursor:pointer;">
-    <div class="sum-row" style="padding-bottom:0;"><span class="lab">今日損益總計</span><span class="val" id="totalPnl">+0</span></div>
+    <div class="sum-row" style="padding-bottom:0;"><span class="lab" id="totalPnlLab">今日損益總計</span><span class="val" id="totalPnl">+0</span></div>
     <div class="sum-toggle-btn" id="sumToggleBtn">▼ 下拉選單</div>
   </div>
   <div id="summaryDetails" style="display:none;">
@@ -127,6 +127,7 @@
     <div class="sum-divider"></div>
     <div class="sum-row" style="padding-bottom:0;"><span class="lab">持股資產總計</span><span class="val" id="totalAsset">0</span></div>
     <div class="sum-toggle-btn" style="margin-top:10px;" onclick="toggleSummary(event)">▲ 收起選單</div>
+    <div style="text-align:center;font-size:12px;color:var(--t-muted);margin-top:6px;">損益不含股息、未扣手續費與證交稅</div>
   </div>
 </div>
 
@@ -156,7 +157,7 @@
   <div class="modal fullscreen-modal chart-modal">
     <div class="chart-head">
       <div class="chart-title" id="chartTitle"></div>
-      <button type="button" class="btn-close-icon" onclick="closeChartModal()">✕</button>
+      <button type="button" class="btn-close-icon" onclick="closeChartModal()" aria-label="關閉圖表">✕</button>
     </div>
     <div class="chart-tools"><div class="chart-tfs" id="chartTfs"></div><button type="button" class="chart-sw" id="chartBBBtn" onclick="toggleBB()"></button><button type="button" class="chart-sw" id="chartIndBtn" onclick="cycleChartInd()"></button></div>
     <div class="chart-info" id="chartInfo"></div>
@@ -168,7 +169,7 @@
 
 <div class="modal-overlay" id="historyModalOverlay">
   <div class="modal">
-    <button type="button" class="btn-close-icon" onclick="closeModalById('historyModalOverlay')">✕</button>
+    <button type="button" class="btn-close-icon" onclick="closeModalById('historyModalOverlay')" aria-label="關閉">✕</button>
     <h2>近10交易日損益記錄</h2>
     <div style="text-align:center; color:var(--t-muted); font-size:16px; margin-top:-10px; margin-bottom:16px;">（交易日13:40自動儲存）</div>
     <div id="historyBody" style="position:relative; overflow-y: auto; margin-bottom: 16px;">
@@ -181,14 +182,14 @@
 <div class="modal-overlay" id="addModalOverlay">
   <div class="modal">
     <h2>新增持股</h2>
-    <label>股票代號</label>
+    <label for="symInput">股票代號</label>
     <input type="text" id="symInput" placeholder="代號" maxlength="10" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase; margin-bottom: 10px;">
-    <label>數量</label>
+    <label for="qtyInput">數量</label>
     <div style="display:flex; gap:10px; margin-bottom: 10px;">
       <input type="number" id="qtyInput" placeholder="數量" min="1" step="1" inputmode="numeric" autocomplete="off" style="flex:1;">
       <select id="unitSelect" style="flex:0 0 80px;"><option value="張">張</option><option value="股">股</option></select>
     </div>
-    <label>買入均價 (選填)</label>
+    <label for="buyPriceInput">買入均價 (選填)</label>
     <input type="number" id="buyPriceInput" placeholder="買入均價" step="0.01" min="0" inputmode="decimal" autocomplete="off" style="margin-bottom: 10px;">
     <label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:15px;"><input type="checkbox" id="boughtTodayInput" style="width:20px;height:20px;"> 今日買入（今日損益以買入均價計算）</label>
     <div style="display: flex; gap: 12px; margin-top: 20px;">
@@ -202,17 +203,19 @@
   <div class="modal">
     <h2>編輯持股</h2>
     <input type="hidden" id="editId">
-    <label>股票代號</label>
+    <label for="editSymInput">股票代號</label>
     <input type="text" id="editSymInput" placeholder="代號" maxlength="10" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase">
-    <label>股票簡稱 (選填)</label>
+    <label for="editNameInput">股票簡稱 (選填)</label>
     <input type="text" id="editNameInput" placeholder="自訂簡稱 (如: 台積電)" autocomplete="off">
-    <label>數量</label>
+    <label for="editQtyInput">數量</label>
     <input type="number" id="editQtyInput" placeholder="數量" min="1" step="1" inputmode="numeric" autocomplete="off">
-    <label>單位</label>
+    <label for="editUnitSelect">單位</label>
     <select id="editUnitSelect"><option value="張">張</option><option value="股">股</option></select>
-    <label>買入均價 (留空不計算總損益)</label>
+    <label for="editBuyPriceInput">買入均價 (留空不計算總損益)</label>
     <input type="number" id="editBuyPriceInput" placeholder="買入均價" step="0.01" min="0" inputmode="decimal" autocomplete="off" style="margin-bottom: 10px;">
     <label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:15px;"><input type="checkbox" id="editBoughtTodayInput" style="width:20px;height:20px;"> 今日買入（今日損益以買入均價計算）</label>
+    <label for="editBoughtQtyInput">今日買入數量 (加碼時填，留空=全部)</label>
+    <input type="number" id="editBoughtQtyInput" placeholder="今日新買數量" step="1" min="0" inputmode="numeric" autocomplete="off" style="margin-bottom: 10px;">
     <div style="font-size:14px;margin:2px 0 6px;opacity:.8;">今日盤中賣出（數量填賣出的部分，上方持有數量填賣後剩餘）</div>
     <div style="display:flex;gap:8px;margin-bottom:10px;">
       <input type="number" id="editSoldQtyInput" placeholder="今日賣出數量" step="1" min="0" inputmode="numeric" autocomplete="off" style="flex:1;min-width:0;">
@@ -227,7 +230,7 @@
 
 <div class="modal-overlay" id="modalOverlay">
   <div class="modal fullscreen-modal">
-    <button type="button" class="btn-close-icon" onclick="closeModalById('modalOverlay')">✕</button>
+    <button type="button" class="btn-close-icon" onclick="requestCloseSettings()" aria-label="關閉設定">✕</button>
     <h2 style="margin-bottom: 12px; font-size: 18px;">進階設定</h2>
     <div style="max-width: 90%; margin: 0 auto;">
       <div class="settings-row" style="margin-bottom: 8px;">
@@ -253,7 +256,7 @@
         </div>
         <div style="display:flex; gap:8px; align-items:stretch; margin-bottom:8px;">
           <input type="text" id="fugleKeyInput" class="pwd-mask" placeholder="輸入第一組 Key" autocomplete="off" spellcheck="false" style="flex:1; height: 40px; padding: 0 12px; box-sizing: border-box;">
-          <button type="button" onclick="toggleKeyVisibility('fugleKeyInput','keyToggle1')" id="keyToggle1" style="flex:0 0 44px; height: 40px; padding: 0; font-size:16px;">👁</button>
+          <button type="button" onclick="toggleKeyVisibility('fugleKeyInput','keyToggle1')" id="keyToggle1" aria-label="顯示或隱藏主 Key" style="flex:0 0 44px; height: 40px; padding: 0; font-size:16px;">👁</button>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
           <label style="margin:0; font-size:13px;">🔑 Fugle Key (備)</label>
@@ -261,7 +264,7 @@
         </div>
         <div style="display:flex; gap:8px; align-items:stretch;">
           <input type="text" id="secondFugleKeyInput" class="pwd-mask" placeholder="輸入第二組 Key" autocomplete="off" spellcheck="false" style="flex:1; height: 40px; padding: 0 12px; box-sizing: border-box;">
-          <button type="button" onclick="toggleKeyVisibility('secondFugleKeyInput','keyToggle2')" id="keyToggle2" style="flex:0 0 44px; height: 40px; padding: 0; font-size:16px;">👁</button>
+          <button type="button" onclick="toggleKeyVisibility('secondFugleKeyInput','keyToggle2')" id="keyToggle2" aria-label="顯示或隱藏備用 Key" style="flex:0 0 44px; height: 40px; padding: 0; font-size:16px;">👁</button>
         </div>
         <div style="margin-top:10px; padding:8px; background:var(--bg-card); border-radius:10px; box-shadow:var(--shadow-inset); border:1px solid var(--border-light);">
           <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--t-muted); margin-bottom:6px; padding:0 4px;">
@@ -316,7 +319,7 @@
       <h3>二、群組分頁與介面功能</h3>
       <ul>
         <li><strong>多群組管理：</strong>進階設定中最多可開啟 5 個獨立分頁（雙擊標籤可自訂名稱），方便將「存股」、「短線」分開管理。</li>
-        <li><strong>指數板塊：</strong>預設為下拉選單，點「▼ 下拉選單」展開各指數區塊，再點「▲ 收起選單」收合；也可在進階設定切換為原先的橫列滑動顯示。點任一指數可看 K 線，國外指數可用滑鼠拖動排序，預設國外指數可在設定中自行刪除。</li>
+        <li><strong>指數板塊：</strong>預設為下拉選單，點「▼ 下拉選單」展開各指數區塊，再點「▲ 收起選單」收合；也可在進階設定切換為原先的橫列滑動顯示。點任一指數可看 K 線，國外指數可長按拖曳排序（手機/滑鼠皆可），預設國外指數可在設定中自行刪除。</li>
         <li><strong>即時新聞：</strong>首頁上方跑馬燈會即時抓取財經新聞，可於設定中關閉以節省畫面空間。</li>
       </ul>
       <h3>三、🔑 Fugle API 雙引擎設定原則</h3>
@@ -333,6 +336,6 @@
   </div>
 </div>
 
-<script src="app.js"></script>
+<script src="app.js?v=V8.13-fix"></script>
 </body>
 </html>
