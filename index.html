@@ -28,14 +28,14 @@
 <style>:root{--status-bg:#D3D9E0;}</style>
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png" type="image/png">
-<script>const APP_VER = 'V8.17-news';</script>
+<script>const APP_VER = 'V8.17.1-news';</script>
 <link rel="preconnect" href="https://finance-news-api.denis0521.workers.dev" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400..900&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=V8.17-news">
+<link rel="stylesheet" href="style.css?v=V8.17.1-news">
 <link rel="manifest" href="manifest.json">
 </head>
 <body>
@@ -339,12 +339,15 @@
 <div class="modal-overlay" id="newsListOverlay">
   <div class="modal fullscreen-modal">
     <button type="button" class="btn-close-icon" onclick="closeNewsList()" aria-label="關閉新聞列表">✕</button>
-    <h2 style="margin-bottom: 4px; font-size: 18px;">📰 財經新聞</h2>
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
+      <select id="newsSourceSelect" aria-label="新聞來源" onchange="onNewsSourceChange(this.value)" style="font-size:16px; font-weight:700; padding:8px 10px; border-radius:10px; border:1px solid var(--border-light); background:var(--bg-card); color:var(--t-main); max-width:55%;"></select>
+      <h2 style="margin:0; font-size:18px;">📰 財經新聞</h2>
+    </div>
     <div id="newsListMeta" style="text-align:center; color:var(--t-muted); font-size:13px; margin-bottom:10px;"></div>
     <div id="newsListBody" style="overflow-y:auto; text-align:left; padding-bottom:12px;"></div>
   </div>
 </div>
 
-<script src="app.js?v=V8.17-news"></script>
+<script src="app.js?v=V8.17.1-news"></script>
 </body>
 </html>

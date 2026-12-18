@@ -1428,29 +1428,60 @@ function renderNews(data) {
   return true;
 }
 function newsTimeText(i) {
-  const raw = i.time || i.date || i.pubDate || i.publishedAt || i.published_at || '';
+  const raw = i.ts || i.time || i.date || i.pubDate || i.publishedAt || i.published_at || '';
   if (!raw) return '';
   const d = new Date(raw);
   if (isNaN(d)) return String(raw);
   const p = n => String(n).padStart(2, '0');
   return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
-function openNewsList(focusIdx) {
-  if (!newsItems.length) return;
+let newsFilterSource = ''; // '' = 全部來源
+let newsFocusIdx = -1;
+function newsSources() {
+  const counts = new Map();
+  newsItems.forEach(i => { const src = i.source || '其他'; counts.set(src, (counts.get(src) || 0) + 1); });
+  return [...counts.entries()];
+}
+function renderNewsList() {
   const body = $('newsListBody');
-  body.innerHTML = newsItems.map((i, idx) => {
+  const sel = $('newsSourceSelect');
+  if (sel) {
+    const sources = newsSources();
+    if (newsFilterSource && !sources.some(([src]) => src === newsFilterSource)) newsFilterSource = '';
+    sel.innerHTML = `<option value="">全部（${newsItems.length}）</option>` +
+      sources.map(([src, n]) => `<option value="${escapeHTML(src)}">${escapeHTML(src)}（${n}）</option>`).join('');
+    sel.value = newsFilterSource;
+  }
+  const shown = newsItems.map((i, idx) => [i, idx]).filter(([i]) => !newsFilterSource || (i.source || '其他') === newsFilterSource);
+  body.innerHTML = shown.map(([i, idx]) => {
     const href = /^https?:\/\//i.test(i.link || '') ? escapeHTML(i.link) : '#';
     const meta = [i.source || '', newsTimeText(i)].filter(Boolean).join('　');
-    const hl = idx === focusIdx;
+    const hl = idx === newsFocusIdx;
     return `<a href="${href}" target="_blank" rel="noopener noreferrer" data-news-row="${idx}" style="display:block; padding:14px 12px; border-bottom:1px solid var(--border-light); text-decoration:none; color:var(--t-main); ${hl ? 'background:rgba(211,47,47,.10); border-left:4px solid var(--accent);' : 'border-left:4px solid transparent;'}">
       <div style="font-size:17px; font-weight:${hl ? '800' : '600'}; line-height:1.5;">${escapeHTML(i.title)}</div>
       ${meta ? `<div style="font-size:13px; color:var(--t-muted); margin-top:4px;">${escapeHTML(meta)}</div>` : ''}
     </a>`;
-  }).join('');
-  $('newsListMeta').textContent = `共 ${newsItems.length} 則，點標題看原文`;
+  }).join('') || '<div style="padding:24px 12px; text-align:center; color:var(--t-muted);">這個來源目前沒有新聞</div>';
+  $('newsListMeta').textContent = `共 ${shown.length} 則，點標題看原文`;
+  return shown;
+}
+function onNewsSourceChange(src) {
+  newsFilterSource = src || '';
+  renderNewsList();
+  const body = $('newsListBody');
+  if (body) body.scrollTop = 0;
+  const modal = $('newsListOverlay').querySelector('.modal');
+  if (modal) modal.scrollTop = 0;
+}
+function openNewsList(focusIdx) {
+  if (!newsItems.length) return;
+  newsFocusIdx = focusIdx;
+  newsFilterSource = ''; // 每次從跑馬燈打開先看全部，標亮定位才不會被過濾掉
+  renderNewsList();
   $('newsListOverlay').classList.add('show');
   const ticker = $('js-ticker');
   if (ticker) ticker.style.animationPlayState = 'paused'; // 看列表時跑馬燈先停，關閉後續跑
+  const body = $('newsListBody');
   if (focusIdx >= 0) {
     requestAnimationFrame(() => {
       const row = body.querySelector(`[data-news-row="${focusIdx}"]`);
