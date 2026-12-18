@@ -156,11 +156,12 @@ button:not(.btn-theme):not(.btn-adv):not(.btn-add-hdr):not(.btn-glass-circle):ac
 
 /* ========================================================= 📈 指數板塊：下拉選單（預設）／原先橫列 ========================================================= */
 .summary.idx-panel { padding: 12px 10px; }
-.idx-head-val { font-size: 15px; white-space: nowrap; }
+.idx-panel-head .lab { white-space: nowrap; flex: none; margin-right: 8px; }
+.sum-row .idx-head-val { font-size: 15px; white-space: nowrap; letter-spacing: -0.3px; }
 .idx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 768px) {
   .idx-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .idx-head-val { font-size: 19px; }
+  .sum-row .idx-head-val { font-size: 19px; }
 }
 @media (min-width: 1100px) { .idx-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .idx-card-box { min-width: 0; padding: 8px; text-align: left; user-select: none; transition: transform 0.2s, opacity 0.2s; display: flex; flex-direction: column; justify-content: center; border: 1px solid var(--border-light); border-radius: 12px; background: var(--row-alt, var(--bg)); }
