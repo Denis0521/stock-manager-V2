@@ -164,7 +164,7 @@ button:not(.btn-theme):not(.btn-adv):not(.btn-add-hdr):not(.btn-glass-circle):ac
   .sum-row .idx-head-val { font-size: 19px; }
 }
 @media (min-width: 1100px) { .idx-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.idx-card-box { min-width: 0; padding: 8px; text-align: left; user-select: none; transition: transform 0.2s, opacity 0.2s; display: flex; flex-direction: column; justify-content: center; border: 1px solid var(--border-light); border-radius: 12px; background: var(--row-alt, var(--bg)); }
+.idx-card-box { -webkit-touch-callout: none; min-width: 0; padding: 8px; text-align: left; user-select: none; transition: transform 0.2s, opacity 0.2s; display: flex; flex-direction: column; justify-content: center; border: 1px solid var(--border-light); border-radius: 12px; background: var(--row-alt, var(--bg)); }
 .idx-card-box.draggable-card { cursor: grab; }
 .idx-card-box.draggable-card:active { cursor: grabbing; }
 .idx-card-box.dragging { opacity: 0.4; transform: scale(0.95); }

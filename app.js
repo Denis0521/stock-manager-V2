@@ -808,10 +808,10 @@ async function refreshPrices(){
 }
 
 /* ========================================================= 🔀 指數卡片拖拽排序功能 ========================================================= */
-let draggedIdxSymbol = null, lastIdxHtml = null, lastIdxDragAt = 0;
+let draggedIdxSymbol = null, lastIdxHtml = null, lastIdxDragAt = 0, idxTouchHold = false;
 
 function renderGlobalIndices(indices, isOffline = false) {
-  if (draggedIdxSymbol) return; // 拖曳中不重建，避免打斷操作
+  if (draggedIdxSymbol || idxTouchHold) return; // 長按/拖曳中不重建，避免卡片被換掉打斷操作
   const html = indices.filter(item => availableIndices.some(idx => idx.symbol === item.symbol)).map(item => {
     const matched = availableIndices.find(idx => idx.symbol === item.symbol);
     const name = matched ? matched.name : item.name;
@@ -882,15 +882,16 @@ function initIdxDrag() {
   c.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse') return;
     const el = cardOf(e); if (!el) return;
+    idxTouchHold = true; el.draggable = false; // 觸控時關閉原生拖曳，避免長按被系統接管
     tst = { el, id: e.pointerId, x: e.clientX, y: e.clientY, active: false };
     tst.timer = setTimeout(() => {
       if (!tst) return; tst.active = true; draggedIdxSymbol = el.dataset.symbol;
       el.classList.add('dragging'); if (navigator.vibrate) { try { navigator.vibrate(15); } catch(_){} }
     }, 350);
   });
-  c.addEventListener('pointermove', e => {
+  document.addEventListener('pointermove', e => {
     if (!tst || e.pointerId !== tst.id) return;
-    if (!tst.active) { if (Math.hypot(e.clientX - tst.x, e.clientY - tst.y) > 8) { clearTimeout(tst.timer); tst = null; } return; }
+    if (!tst.active) { if (Math.hypot(e.clientX - tst.x, e.clientY - tst.y) > 8) { clearTimeout(tst.timer); tst.el.draggable = true; tst = null; idxTouchHold = false; } return; }
     e.preventDefault();
     const over = document.elementFromPoint(e.clientX, e.clientY);
     const target = over && over.closest ? over.closest('.idx-card-box.draggable-card') : null;
@@ -915,10 +916,14 @@ function initIdxDrag() {
       }
       lastIdxDragAt = Date.now(); lastIdxHtml = null;
     }
-    draggedIdxSymbol = null; handleDragEnd(); tst = null;
+    tst.el.draggable = true;
+    draggedIdxSymbol = null; handleDragEnd(); tst = null; idxTouchHold = false;
   };
-  c.addEventListener('pointerup', touchEnd);
-  c.addEventListener('pointercancel', touchEnd);
+  document.addEventListener('pointerup', touchEnd);
+  document.addEventListener('pointercancel', touchEnd);
+  // 拖曳中禁止頁面捲動；長按不要跳出選單（與持股列排序相同做法）
+  document.addEventListener('touchmove', e => { if (tst && tst.active && e.cancelable) e.preventDefault(); }, { passive: false });
+  c.addEventListener('contextmenu', e => { if (cardOf(e)) e.preventDefault(); });
 }
 function handleDragEnd() { document.querySelectorAll('.idx-card-box').forEach(card => card.classList.remove('dragging', 'drag-over')); }
 initIdxDrag();
