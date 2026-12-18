@@ -1415,16 +1415,69 @@ document.addEventListener('touchend', handleTouchWakeup, {passive: true});
 document.addEventListener('click', handleTouchWakeup, {passive: true});
 
 const NEWS_KEY = 'tw_news_cache';
+let newsItems = []; // 目前跑馬燈顯示的新聞，新聞列表重用同一份，定位才會一致
 function renderNews(data) {
   const c = $('js-ticker');
   if (!Array.isArray(data) || !data.length) return false;
   const items = data.filter(i => i && typeof i === 'object' && i.title);
   if (!items.length) return false;
-  const html = items.map(i => `<a href="${/^https?:\/\//i.test(i.link || '') ? escapeHTML(i.link) : '#'}" target="_blank" rel="noopener noreferrer" class="ticker-item"><span class="ticker-source">${escapeHTML(i.source || '')}</span>${escapeHTML(i.title)}</a>`).join('');
+  newsItems = items;
+  const html = items.map((i, idx) => `<a href="${/^https?:\/\//i.test(i.link || '') ? escapeHTML(i.link) : '#'}" target="_blank" rel="noopener noreferrer" class="ticker-item" data-news-idx="${idx}"><span class="ticker-source">${escapeHTML(i.source || '')}</span>${escapeHTML(i.title)}</a>`).join('');
   c.innerHTML = html + html;
   c.style.animationDuration = `${c.textContent.length * 0.18}s`;
   return true;
 }
+function newsTimeText(i) {
+  const raw = i.time || i.date || i.pubDate || i.publishedAt || i.published_at || '';
+  if (!raw) return '';
+  const d = new Date(raw);
+  if (isNaN(d)) return String(raw);
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function openNewsList(focusIdx) {
+  if (!newsItems.length) return;
+  const body = $('newsListBody');
+  body.innerHTML = newsItems.map((i, idx) => {
+    const href = /^https?:\/\//i.test(i.link || '') ? escapeHTML(i.link) : '#';
+    const meta = [i.source || '', newsTimeText(i)].filter(Boolean).join('　');
+    const hl = idx === focusIdx;
+    return `<a href="${href}" target="_blank" rel="noopener noreferrer" data-news-row="${idx}" style="display:block; padding:14px 12px; border-bottom:1px solid var(--border-light); text-decoration:none; color:var(--t-main); ${hl ? 'background:rgba(211,47,47,.10); border-left:4px solid var(--accent);' : 'border-left:4px solid transparent;'}">
+      <div style="font-size:17px; font-weight:${hl ? '800' : '600'}; line-height:1.5;">${escapeHTML(i.title)}</div>
+      ${meta ? `<div style="font-size:13px; color:var(--t-muted); margin-top:4px;">${escapeHTML(meta)}</div>` : ''}
+    </a>`;
+  }).join('');
+  $('newsListMeta').textContent = `共 ${newsItems.length} 則，點標題看原文`;
+  $('newsListOverlay').classList.add('show');
+  const ticker = $('js-ticker');
+  if (ticker) ticker.style.animationPlayState = 'paused'; // 看列表時跑馬燈先停，關閉後續跑
+  if (focusIdx >= 0) {
+    requestAnimationFrame(() => {
+      const row = body.querySelector(`[data-news-row="${focusIdx}"]`);
+      if (row) row.scrollIntoView({ block: 'center' });
+    });
+  } else {
+    const modal = $('newsListOverlay').querySelector('.modal');
+    if (modal) modal.scrollTop = 0;
+  }
+}
+function closeNewsList() {
+  $('newsListOverlay').classList.remove('show');
+  const ticker = $('js-ticker');
+  if (ticker) ticker.style.animationPlayState = '';
+}
+/* 點跑馬燈：開啟新聞列表並標亮點到的那一則（不再直接跳原文） */
+(function initNewsTickerClick() {
+  const box = document.getElementById('tickerContainer');
+  if (!box) return;
+  box.style.cursor = 'pointer';
+  box.addEventListener('click', e => {
+    if (!newsItems.length) return;
+    e.preventDefault();
+    const a = e.target.closest('[data-news-idx]');
+    openNewsList(a ? Number(a.dataset.newsIdx) : -1);
+  });
+})();
 /* 先用本機快取立刻開跑，再於背景更新；新聞 API 較慢時也不會空等 */
 async function loadFinanceNews() {
   const c = $('js-ticker');
