@@ -368,7 +368,7 @@ export default {
     }
 
     return jsonResponse({
-      message: 'TAIFEX HTML + Yahoo Proxy Worker v10',
+      message: 'TAIFEX HTML + Yahoo Proxy Worker v11',
       endpoints: {
         '/indices?symbols=TX,MTX,^DJI,^IXIC': 'Get indices',
         '/hist?symbol=0050&tf=D|W|M': 'Stock / index history candles',
@@ -430,12 +430,15 @@ function prevCandidates(res, meta, price) {
   return c;
 }
 
-// 至少兩個來源一致就採用；沒有一致的就取最可靠（排序最前）的那個
+// 至少兩個來源一致就採用；不一致時優先用 fullday 反推值。
+// 日韓指數盤中 Yahoo 日 K 會慢一天（最新完成 K 棒停在前天），bars 會變成前天收盤，
+// 而 fullday（現價 − 整日漲跌）才是正確昨收；美股兩者一致，不受影響。
 function pickPrevClose(c) {
   const vals = Object.values(c).filter(v => typeof v === 'number' && isFinite(v) && v > 0);
   for (const v of vals) {
     if (vals.filter(x => Math.abs(x - v) < 0.02).length >= 2) return v;
   }
+  if (typeof c.fullday === 'number' && isFinite(c.fullday) && c.fullday > 0) return c.fullday;
   return vals.length ? vals[0] : null;
 }
 
