@@ -605,7 +605,7 @@ async function fetchHistoryData(sym) {
   return res;
 }
 
-/* 市場時段圖示：☀️ 日盤交易中／🌙 夜間休市（美股期貨夜間仍交易，🌙 表示非美股日盤時段） */
+/* 市場時段圖示：☀️ 交易中／🌙 休市（美股期貨近 24 小時交易，交易中即 ☀️） */
 const MARKET_HOURS = {
   'ES=F': ['America/New_York', 570, 960], 'NQ=F': ['America/New_York', 570, 960],
   '^DJI': ['America/New_York', 570, 960], '^IXIC': ['America/New_York', 570, 960],
@@ -621,7 +621,16 @@ function marketSessionIcon(sym) {
     const p = {};
     for (const part of new Intl.DateTimeFormat('en-US', { timeZone: m[0], weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date())) p[part.type] = part.value;
     const mins = (parseInt(p.hour) % 24) * 60 + parseInt(p.minute);
-    const open = !['Sat', 'Sun'].includes(p.weekday) && mins >= m[1] && mins < m[2];
+    let open;
+    if (sym === 'ES=F' || sym === 'NQ=F') {
+      // 美股期貨 Globex：週日 18:00 ET 開盤、週五 17:00 ET 收盤，週一至週四每天 17:00-18:00 ET 短暫休市
+      if (p.weekday === 'Sat') open = false;
+      else if (p.weekday === 'Sun') open = mins >= 1080;
+      else if (p.weekday === 'Fri') open = mins < 1020;
+      else open = !(mins >= 1020 && mins < 1080);
+    } else {
+      open = !['Sat', 'Sun'].includes(p.weekday) && mins >= m[1] && mins < m[2];
+    }
     return open ? ' ☀️' : ' 🌙';
   } catch (e) { return ''; }
 }
